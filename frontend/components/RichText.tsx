@@ -1,0 +1,33 @@
+import { Fragment, type ReactNode } from "react";
+
+import { TOKEN_PROMPT, type StandardTermsToken } from "@/lib/nda";
+import { Blank } from "./Blank";
+
+/** Matches a `{{token}}` or a `**bold**` run, keeping it as its own segment. */
+const SEGMENT = /(\{\{[a-z]+\}\}|\*\*[^*]+\*\*)/g;
+
+/**
+ * Render clause text that carries `{{token}}` variables and `**bold**` defined
+ * terms into React nodes. Tokens become <Blank>; bold runs become <strong>.
+ */
+export function renderRichText(
+  text: string,
+  values: Record<StandardTermsToken, string>,
+): ReactNode[] {
+  return text.split(SEGMENT).map((segment, index) => {
+    if (!segment) return null;
+
+    const token = /^\{\{([a-z]+)\}\}$/.exec(segment);
+    if (token) {
+      const key = token[1] as StandardTermsToken;
+      return (
+        <Blank key={index} value={values[key] ?? ""} prompt={TOKEN_PROMPT[key]} />
+      );
+    }
+
+    const bold = /^\*\*([^*]+)\*\*$/.exec(segment);
+    if (bold) return <strong key={index}>{bold[1]}</strong>;
+
+    return <Fragment key={index}>{segment}</Fragment>;
+  });
+}
