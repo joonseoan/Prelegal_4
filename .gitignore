@@ -77,6 +77,13 @@ instance/
 # ---------------------------------------------------------------------------
 # Node / Next.js / web app (frontend)
 # ---------------------------------------------------------------------------
+
+# The Next.js app keeps shared modules in frontend/lib/. The Python packaging
+# rules above (lib/, lib64/, build/, dist/) match by basename at any depth, so
+# re-include the frontend source that would otherwise be ignored.
+!frontend/lib/
+!frontend/lib/**
+
 node_modules/
 .pnp
 .pnp.js
