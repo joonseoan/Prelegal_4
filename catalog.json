@@ -1,0 +1,94 @@
+{
+  "source": "Common Paper (https://commonpaper.com)",
+  "source_github": "https://github.com/CommonPaper",
+  "license": "CC BY 4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "retrieved": "2026-08-30",
+  "templates_dir": "templates",
+  "templates": [
+    {
+      "name": "Mutual Non-Disclosure Agreement (MNDA) — Standard Terms",
+      "description": "Common Paper MNDA Standard Terms: reciprocal confidentiality obligations for two parties that need to share confidential information while evaluating a potential business relationship. Meant to be paired with the MNDA Cover Page.",
+      "filename": "mutual-nda.md",
+      "source_repo": "CommonPaper/Mutual-NDA",
+      "source_url": "https://github.com/CommonPaper/Mutual-NDA/blob/main/Mutual-NDA.md"
+    },
+    {
+      "name": "Mutual Non-Disclosure Agreement (MNDA) — Cover Page",
+      "description": "Fill-in-the-blank Cover Page that accompanies the Common Paper MNDA Standard Terms, capturing deal-specific variables (purpose, MNDA term, term of confidentiality, governing law and jurisdiction) and the signature blocks.",
+      "filename": "mutual-nda-coverpage.md",
+      "source_repo": "CommonPaper/Mutual-NDA",
+      "source_url": "https://github.com/CommonPaper/Mutual-NDA/blob/main/Mutual-NDA-coverpage.md"
+    },
+    {
+      "name": "Cloud Service Agreement (CSA)",
+      "description": "Common Paper Cloud Service Agreement Standard Terms: a full contract for a provider offering a subscription cloud / SaaS service to a customer, covering access and use, customer content, privacy and security, fees, term and termination, warranties, liability, indemnification, and confidentiality.",
+      "filename": "cloud-service-agreement.md",
+      "source_repo": "CommonPaper/CSA",
+      "source_url": "https://github.com/CommonPaper/CSA/blob/main/CSA.md"
+    },
+    {
+      "name": "Design Partner Agreement",
+      "description": "Common Paper Design Partner Agreement: terms for giving an early design partner access to a pre-release product in exchange for structured feedback and participation in a design partner program, including IP ownership of feedback.",
+      "filename": "design-partner-agreement.md",
+      "source_repo": "CommonPaper/Design-Partner-Agreement",
+      "source_url": "https://github.com/CommonPaper/Design-Partner-Agreement/blob/main/design-partner-agreement.md"
+    },
+    {
+      "name": "Service Level Agreement (SLA)",
+      "description": "Common Paper Service Level Agreement Standard Terms: uptime targets, support response-time targets, service credit calculations, termination rights, and exclusive remedies that attach to a Cloud Service Agreement Order Form.",
+      "filename": "service-level-agreement.md",
+      "source_repo": "CommonPaper/SLA",
+      "source_url": "https://github.com/CommonPaper/SLA/blob/main/sla.md"
+    },
+    {
+      "name": "Professional Services Agreement (PSA)",
+      "description": "Common Paper Professional Services Agreement Standard Terms: a contract framework for consulting, implementation, or other professional services delivered under statements of work, covering deliverables, acceptance, fees, IP, and change management.",
+      "filename": "professional-services-agreement.md",
+      "source_repo": "CommonPaper/PSA",
+      "source_url": "https://github.com/CommonPaper/PSA/blob/main/psa.md"
+    },
+    {
+      "name": "Data Processing Agreement (DPA)",
+      "description": "Common Paper Data Processing Agreement: data-protection terms (GDPR / UK GDPR and similar laws) governing a provider's processing of personal data on behalf of a customer, including subprocessors, security measures, data subject requests, and international transfers.",
+      "filename": "data-processing-agreement.md",
+      "source_repo": "CommonPaper/DPA",
+      "source_url": "https://github.com/CommonPaper/DPA/blob/main/DPA.md"
+    },
+    {
+      "name": "Software License Agreement",
+      "description": "Common Paper Software License Agreement Standard Terms: a contract for licensing on-premise or downloadable software to a customer, covering the license grant and restrictions, delivery, support, fees, warranties, liability, and IP ownership.",
+      "filename": "software-license-agreement.md",
+      "source_repo": "CommonPaper/Software-License-Agreement",
+      "source_url": "https://github.com/CommonPaper/Software-License-Agreement/blob/main/Software-License-Agreement.md"
+    },
+    {
+      "name": "Partnership Agreement",
+      "description": "Common Paper Partnership Agreement: standard terms for a commercial partnership (such as referral, reseller, or co-marketing cooperation) between two companies, covering each party's responsibilities, fees, IP, confidentiality, and term.",
+      "filename": "partnership-agreement.md",
+      "source_repo": "CommonPaper/Partnership-Agreement",
+      "source_url": "https://github.com/CommonPaper/Partnership-Agreement/blob/main/Partnership-Agreement.md"
+    },
+    {
+      "name": "Business Associate Agreement (BAA)",
+      "description": "Common Paper Business Associate Agreement: HIPAA-required terms governing a business associate's use, disclosure, and safeguarding of protected health information (PHI) on behalf of a covered entity, including breach notification and subcontractor flow-down.",
+      "filename": "business-associate-agreement.md",
+      "source_repo": "CommonPaper/BAA",
+      "source_url": "https://github.com/CommonPaper/BAA/blob/main/BAA.md"
+    },
+    {
+      "name": "Pilot Agreement",
+      "description": "Common Paper Pilot Agreement: standard terms for a time-limited, paid or unpaid pilot / proof-of-concept evaluation of a product, covering pilot scope, fees, success criteria, conversion to a full agreement, and what happens when the pilot ends.",
+      "filename": "pilot-agreement.md",
+      "source_repo": "CommonPaper/Pilot-Agreement",
+      "source_url": "https://github.com/CommonPaper/Pilot-Agreement/blob/main/Pilot-Agreement.md"
+    },
+    {
+      "name": "AI Addendum",
+      "description": "Common Paper AI Addendum: standard terms added to an existing agreement to address use of AI services, covering input and output ownership, use of data for training, restrictions, and allocation of responsibility for AI-generated content.",
+      "filename": "ai-addendum.md",
+      "source_repo": "CommonPaper/AI-Addendum",
+      "source_url": "https://github.com/CommonPaper/AI-Addendum/blob/main/AI-Addendum.md"
+    }
+  ]
+}
