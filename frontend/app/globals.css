@@ -77,9 +77,16 @@
 html {
   -webkit-text-size-adjust: 100%;
   /* Reserve the scrollbar's space so the layout doesn't shift sideways when
-     the document grows past the viewport while typing. */
+     the document grows past the viewport while typing (mobile page scroll). */
   scrollbar-gutter: stable;
-  /* One consistent thin scrollbar across Chromium 121+ and Firefox. */
+}
+
+/* One consistent thin scrollbar across Chromium 121+ and Firefox, on every
+   scroll container (scrollbar-width / -color do not inherit). */
+html,
+.console,
+.sheet-frame,
+textarea {
   scrollbar-width: thin;
   scrollbar-color: var(--rule) transparent;
 }
@@ -91,6 +98,14 @@ body {
   font-family: var(--font-ui);
   font-size: 14px;
   line-height: 1.5;
+  /* Fixed-height shell: the app bar is pinned and the workspace below it
+     owns the scrolling, one scroll area per column. Overridden back to a
+     normal page scroll on narrow screens and for print. */
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 ::selection {
@@ -102,6 +117,7 @@ body {
   position: sticky;
   top: 0;
   z-index: 20;
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -208,19 +224,25 @@ body {
 
 /* ============ WORKSPACE ============ */
 .workspace {
-  display: grid;
-  grid-template-columns: minmax(340px, 420px) 1fr;
-  align-items: start;
-  gap: clamp(20px, 3vw, 44px);
-  padding: clamp(20px, 3vw, 40px) clamp(16px, 3vw, 32px) 80px;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  width: 100%;
   max-width: 1360px;
   margin: 0 auto;
+  padding: clamp(20px, 3vw, 40px) clamp(16px, 3vw, 32px);
+  display: grid;
+  grid-template-columns: minmax(340px, 420px) 1fr;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  gap: clamp(20px, 3vw, 44px);
 }
 
 /* ============ CONSOLE (left) ============ */
 .console {
-  position: sticky;
-  top: 74px;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
   background: var(--wash);
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -391,8 +413,13 @@ textarea::placeholder {
 
 /* ============ SHEET (right) ============ */
 .sheet-frame {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
   display: flex;
   justify-content: center;
+  align-items: flex-start;
+  padding-bottom: 48px;
 }
 
 .sheet {
@@ -614,12 +641,30 @@ table.sig td.row-h {
 
 /* ============ RESPONSIVE ============ */
 @media (max-width: 900px) {
-  .workspace {
-    grid-template-columns: 1fr;
+  /* Below two columns, drop the split-scroll: the whole page scrolls as one
+     so there aren't two nested scroll areas on a phone. */
+  body {
+    height: auto;
+    display: block;
+    overflow: visible;
   }
 
-  .console {
-    position: static;
+  .workspace {
+    flex: none;
+    overflow: visible;
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
+    padding-bottom: 64px;
+  }
+
+  .console,
+  .sheet-frame {
+    overflow: visible;
+    scrollbar-gutter: auto;
+  }
+
+  .sheet-frame {
+    padding-bottom: 0;
   }
 
   .doc-chip {
@@ -654,14 +699,24 @@ table.sig td.row-h {
   }
 
   body {
+    height: auto;
+    display: block;
+    overflow: visible;
     background: #fff;
     color: #000;
   }
 
   .workspace {
     display: block;
+    overflow: visible;
     padding: 0;
     max-width: none;
+  }
+
+  .sheet-frame {
+    display: block;
+    overflow: visible;
+    padding: 0;
   }
 
   .sheet {
