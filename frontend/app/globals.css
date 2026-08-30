@@ -8,6 +8,10 @@
   --font-ui: var(--font-plex-sans), system-ui, -apple-system, Segoe UI, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, "SF Mono", Menlo, monospace;
 
+  /* Tell the UA the page's scheme so native scrollbars, the date picker,
+     and focus rings match the theme (and render the same in every browser). */
+  color-scheme: light;
+
   /* light */
   --paper: #fbfaf7;
   --page: #e6e9ee;
@@ -28,6 +32,7 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
+    color-scheme: dark;
     --paper: #16181f;
     --page: #0c0d11;
     --wash: #131620;
@@ -46,6 +51,7 @@
 }
 
 :root[data-theme="dark"] {
+  color-scheme: dark;
   --paper: #16181f;
   --page: #0c0d11;
   --wash: #131620;
@@ -70,6 +76,12 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  /* Reserve the scrollbar's space so the layout doesn't shift sideways when
+     the document grows past the viewport while typing. */
+  scrollbar-gutter: stable;
+  /* One consistent thin scrollbar across Chromium 121+ and Firefox. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule) transparent;
 }
 
 body {
@@ -96,8 +108,10 @@ body {
   gap: 16px;
   padding: 0 clamp(16px, 3vw, 32px);
   height: 58px;
-  background: color-mix(in srgb, var(--page) 88%, transparent);
-  backdrop-filter: blur(8px);
+  /* Solid, opaque fill — no backdrop-filter. A blurred sticky bar over the
+     scrolling document forces a full re-raster of the area behind it every
+     frame, which is what made scrolling stutter. */
+  background: var(--page);
   border-bottom: 1px solid var(--line);
 }
 
