@@ -40,7 +40,13 @@ def get_connection() -> Iterator[sqlite3.Connection]:
 
 
 def init_db() -> None:
-    """Drop the existing database file and recreate an empty schema."""
+    """Drop the existing database file and recreate an empty schema.
+
+    Called once from the app lifespan. The container runs a single uvicorn
+    worker with no reload, so this fires exactly once per start - which is the
+    intended "fresh database every container boot" behaviour. Do not run this
+    app with --workers > 1 or --reload without rethinking this.
+    """
     path = db_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     path.unlink(missing_ok=True)

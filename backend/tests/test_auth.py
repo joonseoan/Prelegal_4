@@ -40,3 +40,22 @@ def test_signin_rejects_wrong_password(client):
 def test_signin_rejects_unknown_email(client):
     response = client.post("/auth/signin", json=CREDS)
     assert response.status_code == 401
+
+
+def test_email_is_case_insensitive(client):
+    client.post(
+        "/auth/signup",
+        json={"email": "Casey@Example.com", "password": CREDS["password"]},
+    )
+    dup = client.post(
+        "/auth/signup",
+        json={"email": "casey@example.com", "password": CREDS["password"]},
+    )
+    assert dup.status_code == 409
+
+    signin = client.post(
+        "/auth/signin",
+        json={"email": "  CASEY@EXAMPLE.COM  ", "password": CREDS["password"]},
+    )
+    assert signin.status_code == 200
+    assert signin.json()["email"] == "casey@example.com"

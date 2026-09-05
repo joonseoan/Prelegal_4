@@ -10,7 +10,7 @@ class Credentials(BaseModel):
     @field_validator("email")
     @classmethod
     def _email_looks_valid(cls, value: str) -> str:
-        value = value.strip()
+        value = value.strip().lower()
         if "@" not in value or value.startswith("@") or value.endswith("@"):
             raise ValueError("email must contain a local and domain part")
         return value

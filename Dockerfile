@@ -12,6 +12,11 @@ RUN npm run build
 FROM python:3.12-slim AS runtime
 
 # uv for the backend; a bare node binary for the Next standalone server.
+# libatomic1 is not in python:3.12-slim but the arm64 node binary links it
+# (harmless no-op on amd64).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libatomic1 \
+    && rm -rf /var/lib/apt/lists/*
 COPY --from=ghcr.io/astral-sh/uv:0.12.10 /uv /uvx /bin/
 COPY --from=node:20-slim /usr/local/bin/node /usr/local/bin/node
 
