@@ -1,0 +1,23 @@
+[project]
+name = "prelegal-backend"
+version = "0.1.0"
+description = "Prelegal V1 backend: auth foundation and AI drafting endpoint."
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.141",
+    "uvicorn[standard]>=0.52",
+    "litellm>=1.99",
+    "pydantic>=2.13",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1",
+    "httpx>=0.28",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

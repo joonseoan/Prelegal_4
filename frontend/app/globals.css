@@ -28,6 +28,13 @@
   --field-edge-strong: #9aa2ad;
   --shadow: 0 1px 2px rgba(26, 34, 56, 0.06), 0 18px 40px -12px rgba(26, 34, 56, 0.22);
   --focus: var(--seal);
+
+  /* Prelegal brand palette (fixed in both themes — see CLAUDE.md). */
+  --accent-yellow: #ecad0a;
+  --blue: #209dd7;
+  --purple: #753991;
+  --navy: #032147;
+  --gray-text: #888888;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -220,6 +227,97 @@ body {
 .print-btn svg {
   width: 14px;
   height: 14px;
+}
+
+/* ============ SPLASH (landing at /) ============ */
+.splash {
+  flex: 1;
+  min-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 40px 24px 64px;
+  text-align: center;
+  color: var(--ink);
+}
+
+.splash-mark {
+  width: 72px;
+  height: 72px;
+  color: var(--ink);
+}
+
+.splash-title {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: clamp(30px, 6vw, 44px);
+  letter-spacing: 0.01em;
+  margin: 6px 0 0;
+}
+
+.splash-title b {
+  color: var(--seal);
+  font-weight: 600;
+}
+
+.splash-sub {
+  margin: 0;
+  max-width: 40ch;
+  font-size: 14px;
+  color: var(--iron);
+}
+
+.splash-cta {
+  margin-top: 18px;
+  display: inline-flex;
+  align-items: center;
+  padding: 12px 28px;
+  border-radius: 8px;
+  background: var(--purple);
+  color: #fff;
+  font-family: var(--font-ui);
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+}
+
+.splash-cta:hover {
+  background: color-mix(in srgb, var(--purple) 88%, #000);
+}
+
+.splash-cta:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.splash-status {
+  margin: 22px 0 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--iron);
+}
+
+.splash-status::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--gray-text);
+}
+
+.splash-status[data-state="online"]::before {
+  background: var(--blue);
+}
+
+.splash-status[data-state="offline"]::before {
+  background: var(--seal);
 }
 
 /* ============ WORKSPACE ============ */
