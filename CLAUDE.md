@@ -4,12 +4,30 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-Prelegal is a platform for creating and modifying common legal agreements. **Work in progress** (see `README.md`). It has two parts:
+This is a SaaS platform to allow users to draft legal agreements based on templates in the templates directory.  **Work in progress** (see `README.md`).
+
+The user can carry out AI chat in order to establish what document they want and how to fill in the fields.
+
+The available documents are covered in the catalog.json file in the project root, included here:
+
 
 - **`templates/` + `catalog.json`** — a curated dataset of Common Paper legal-agreement templates in Markdown, copied **verbatim**. Everything in `templates/` is CC BY 4.0 (`templates/LICENSE.txt`). `catalog.json` is the machine-readable index: `name`, `description`, `filename`, and source repo/URL per entry. The app's document content is derived from these files, not re-authored.
+
+@catalog.json
+@templates/
+
 - **`frontend/`** — a Next.js 16 (App Router, TypeScript) app. Currently a single feature: the **Mutual NDA drafter**. Entirely client-side — no backend, no API routes, no persistence.
 
 Work tracks in Jira project **PL** (`https://joonseoan180.atlassian.net`). Branch from `main`, open a PR, and put the ticket id (e.g. `PL-3`) in the branch name and PR body.
+
+## Development process
+
+When instructed to build a feature:
+1. Use your Atlassian tools to read the feature instructions from Jira
+2. Develop the feature - do not skip any step from the feature-dev 7 step process
+3. Thoroughly test the feature with unit tests and integration tests and fix any issues
+4. Submit a PR using your github tools
+
 
 ## Commands
 
@@ -40,6 +58,37 @@ npx vitest run -t "resolves camelCase tokens"        # by test name (substring)
 npx vitest components/Blank.test.tsx                  # watch a single file
 ```
 
+## AI design
+
+When writing code to make calls to LLMs ans then if the tokens are available, try to use your Cerebras skill to use LiteLLM via OpenRouter to the `openrouter/openai/gpt-oss-120b` model with Cerebras as the inference provider. Please ignore Cerebras if the token run out, and then it can't be implemented with the token shortage. You should use Structured Outputs so that you can interpret the results and populate fields in the legal document.
+
+There is an OPENROUTER_API_KEY in the .env file in the project root.
+
+
+## Technical design
+
+The entire project should be packaged into a Docker container.  
+
+## Backend architecture
+The backend should be in backend/ and be a uv project, using FastAPI.  
+The database should use SQLLite and be created from scratch each time the Docker container is brought up, allowing for a users table with sign up and sign in.  
+
+There should be scripts in scripts/ for:  
+```bash
+# Mac
+scripts/start-mac.sh    # Start
+scripts/stop-mac.sh     # Stop
+
+# Linux
+scripts/start-linux.sh
+scripts/stop-linux.sh
+
+# Windows
+scripts/start-windows.ps1
+scripts/stop-windows.ps1
+```
+Backend available at http://localhost:8000
+
 ## Frontend architecture
 
 The whole app is one client route. Understanding it means reading `app/page.tsx`, `lib/nda.ts`, `lib/standardTerms.ts`, `components/RichText.tsx`, and `app/globals.css` together.
@@ -60,6 +109,14 @@ The whole app is one client route. Understanding it means reading `app/page.tsx`
 **Styling** is hand-written CSS in `app/globals.css`, not Tailwind (the Tailwind deps are installed but the app uses semantic class names). Design tokens (`--paper`, `--ink`, `--seal`, `--font-*`, …) are defined three times — bare `:root` (light), `@media (prefers-color-scheme: dark)` guarded with `:root:not([data-theme="light"])`, and `:root[data-theme="dark"]` — so style components through the tokens, never inside a media/`[data-theme]` block. `color-scheme` and `scrollbar-width`/`scrollbar-color` are set so native scrollbars and controls match the theme in every browser.
 
 **Layout.** Desktop is a fixed-height flex shell: `.workspace` is a grid whose two columns (`.console` form, `.sheet-frame` document) scroll **independently**. At `≤900px` and under `@media print` this reverts to a single normal page scroll. Fonts load via `next/font` in `app/layout.tsx` and are exposed as the `--font-newsreader` / `--font-plex-sans` / `--font-plex-mono` CSS variables.
+
+
+## Color Scheme
+- Accent Yellow: `#ecad0a`
+- Blue Primary: `#209dd7`
+- Purple Secondary: `#753991` (submit buttons)
+- Dark Navy: `#032147` (headings)
+- Gray Text: `#888888`
 
 ## Conventions & gotchas
 

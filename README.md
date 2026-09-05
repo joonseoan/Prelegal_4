@@ -1,12 +1,39 @@
 # Prelegal
 
-A platform for dealing common legal agreements.
+A platform for drafting common legal agreements from vetted templates.
 
-## Status
+🚧 **Work in progress.**
 
-🚧 **Work in progress.** This project is currently under active development and is
-expected to be completed by **2026-09-05** (approximately one week from now).
+## Quick start
 
-Documentation, setup instructions, and feature details will be added as the work
-progresses. See [#1](https://github.com/joonseoan/Prelegal/issues/1) for the
-README roadmap.
+Requires Docker. From the repo root:
+
+```bash
+./scripts/start-linux.sh     # or start-mac.sh / start-windows.ps1
+```
+
+- Frontend: http://localhost:3000 (icon screen → "Enter Prelegal" → the drafter)
+- Backend API: http://localhost:8000 (`/health`, `/auth/*`, `/ai/*`)
+
+Stop it with `./scripts/stop-linux.sh` (or the `-mac` / `-windows` variant).
+
+The container builds the frontend and backend into a single image and runs both.
+The SQLite database is recreated empty on every start.
+
+To enable the AI drafting endpoint, copy `.env.example` to `.env` and set
+`OPENROUTER_API_KEY` before starting.
+
+## Layout
+
+| Path         | What                                                                    |
+| ------------ | ---------------------------------------------------------------------- |
+| `frontend/`  | Next.js 16 app — splash at `/`, Mutual NDA drafter at `/draft`         |
+| `backend/`   | FastAPI (`uv` project) — health, signup/signin, AI extract endpoint   |
+| `templates/` | Common Paper legal-agreement templates (CC BY 4.0), copied verbatim   |
+| `scripts/`   | start/stop scripts per OS, plus the container entrypoint              |
+| `catalog.json` | machine-readable index of the templates                             |
+
+## Development
+
+See `CLAUDE.md` for architecture notes and the per-package commands
+(`frontend/` uses `npm run verify`; `backend/` is a `uv` project with `pytest`).
