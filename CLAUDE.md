@@ -107,9 +107,9 @@ Backend available at http://localhost:8000
 
 ## Frontend architecture
 
-The drafter is one client route (`app/draft/page.tsx`); `app/page.tsx` is a small icon splash that links to it and pings `/health`. Understanding the drafter means reading `app/draft/page.tsx`, `lib/nda.ts`, `lib/standardTerms.ts`, `components/RichText.tsx`, and `app/globals.css` together.
+The drafter is one client route (`app/draft/page.tsx`); `app/page.tsx` is a small icon splash that links to it and pings `/health`. Understanding the drafter means reading `app/draft/page.tsx`, `components/ChatConsole.tsx`, `lib/api.ts`, `lib/nda.ts`, `lib/standardTerms.ts`, `components/RichText.tsx`, and `app/globals.css` together.
 
-**State & data flow.** `app/draft/page.tsx` (`"use client"`) holds the entire form state in one `NdaData` object via `useState`. `DraftingForm` renders fully controlled inputs and reports every change as `onChange(next: NdaData)`; the page swaps the object and passes it to `Instrument`, which renders the live document. Routes are `/` (splash) and `/draft`; nothing is persisted, and the drafter itself fetches nothing.
+**State & data flow.** `app/draft/page.tsx` (`"use client"`) holds the whole document in one `NdaData` object via `useState`. `ChatConsole` runs the conversation: each user message is POSTed with the running transcript + current `NdaData` to `POST /ai/chat` (`lib/api.ts` `postChat`), and the reply `{reply, nda}` is applied via `onNdaChange(next)`; the page passes that to `Instrument`, which re-renders the live document. Routes are `/` (splash) and `/draft`; nothing is persisted.
 
 **The document = Cover Page + Standard Terms.**
 - The **Cover Page** is the fill-in-the-blank part, modeled by `NdaData` in `lib/nda.ts` (`createEmptyNda()` for defaults; helpers `formatEffectiveDate`, `formatYears`, `coverPageMndaTerm`, `coverPageConfTerm`, `standardTermsValues`).
@@ -143,6 +143,7 @@ The drafter is one client route (`app/draft/page.tsx`); `app/page.tsx` is a smal
 - Tests live next to the file under test as `*.test.ts` / `*.test.tsx`.
 - **`backend/uv.lock` is not committed.** The image runs `uv sync` at build time. Regenerate/commit a lock once `uv` is available locally.
 - **The backend wipes its SQLite DB on every startup** (`backend/app/db.py`). Do not run it with `--workers > 1` or `--reload` without rethinking that.
+- **`NdaModel` in `backend/app/ai.py` mirrors `NdaData` in `frontend/lib/nda.ts` field-for-field** (camelCase). Add a Cover Page field in one place → add it in both, or `/ai/chat` will drop it.
 
 ---
 
@@ -164,4 +165,11 @@ Scaffolding only; the NDA drafter's behaviour is unchanged (its code moved from 
 
 **Packaging** — one multi-stage `Dockerfile` (Node builds the standalone bundle; `python:3.12-slim` runtime + `uv` + a copied `node` binary; `libatomic1` added for arm64). `scripts/docker-entrypoint.sh` runs uvicorn (:8000) and `node server.js` (:3000) together. `scripts/{start,stop}-{linux,mac,windows}` build the image and run/remove the container.
 
-**Not done yet** — AI chat / any AI in the UI; auth enforcement; a committed `uv.lock`; runtime-configurable API base.
+### PL-5 — AI chat drafting (merged)
+
+The question-series form is gone. `components/ChatConsole.tsx` is the left pane: a static opening question, then each user message goes to `POST /ai/chat` with the running transcript + current `NdaData`. The model returns `{reply, nda}`; the page swaps in the new `nda` and `Instrument` re-renders. Non-streaming, nothing persisted.
+
+- `POST /ai/chat` (`backend/app/ai.py`) — `{messages[], nda}` → `{reply, nda}` via Structured Outputs; `NdaModel` mirrors `NdaData`. `_complete()` tries Cerebras (`provider.only`) and retries once **without** the pin on failure; `/ai/extract` uses it too. `500` without `OPENROUTER_API_KEY`, `502` on failure.
+- `components/DraftingForm.tsx` removed. `lib/api.ts` holds `API_BASE` (shared with the splash) + `postChat`.
+
+**Not done yet** — auth enforcement; streaming chat replies; a committed `uv.lock`; runtime-configurable API base.
