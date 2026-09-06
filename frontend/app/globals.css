@@ -376,6 +376,108 @@ body {
   gap: 22px;
 }
 
+/* ============ CONSOLE — AI chat variant ============ */
+.console-chat {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 16px;
+}
+
+.chat-log {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-right: 4px;
+}
+
+.chat-msg {
+  margin: 0;
+  max-width: 85%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.chat-msg.is-assistant {
+  align-self: flex-start;
+  background: var(--field);
+  border: 1px solid var(--field-edge);
+  color: var(--ink);
+}
+
+.chat-msg.is-user {
+  align-self: flex-end;
+  background: var(--seal-tint);
+  border: 1px solid var(--seal-edge);
+  color: var(--ink);
+}
+
+.chat-thinking {
+  color: var(--iron);
+  font-style: italic;
+}
+
+.chat-status {
+  margin: 0;
+  font-size: 12px;
+  color: var(--seal);
+}
+
+.chat-retry {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--seal);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.chat-input {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.chat-input textarea {
+  flex: 1;
+  min-height: 44px;
+  resize: none;
+}
+
+.chat-send {
+  flex: none;
+  height: 36px;
+  padding: 0 18px;
+  border: 1px solid var(--purple);
+  border-radius: 7px;
+  background: var(--purple);
+  color: #fff;
+  font-family: var(--font-ui);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.chat-send:hover {
+  background: color-mix(in srgb, var(--purple) 88%, #000);
+}
+
+.chat-send:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .field {
   display: grid;
   grid-template-columns: 26px 1fr;
@@ -759,6 +861,11 @@ table.sig td.row-h {
   .sheet-frame {
     overflow: visible;
     scrollbar-gutter: auto;
+  }
+
+  /* Chat: let the transcript grow with the page instead of scrolling itself. */
+  .chat-log {
+    overflow-y: visible;
   }
 
   .sheet-frame {

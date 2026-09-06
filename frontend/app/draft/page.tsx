@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { AppBar } from "@/components/AppBar";
-import { DraftingForm } from "@/components/DraftingForm";
+import { ChatConsole } from "@/components/ChatConsole";
 import { Instrument } from "@/components/Instrument";
 import { createEmptyNda } from "@/lib/nda";
 
@@ -14,7 +14,7 @@ export default function DraftPage() {
     <>
       <AppBar onDownload={() => window.print()} />
       <main className="workspace">
-        <DraftingForm data={data} onChange={setData} />
+        <ChatConsole nda={data} onNdaChange={setData} />
         <div className="sheet-frame">
           <Instrument data={data} />
         </div>
