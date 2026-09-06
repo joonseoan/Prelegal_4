@@ -16,8 +16,8 @@ The available documents are covered in the catalog.json file in the project root
 @catalog.json
 @templates/
 
-- **`frontend/`** — a Next.js 16 (App Router, TypeScript) app: an icon splash at `/` and the **Mutual NDA drafter** at `/draft`. Still client-only; the one network call is a `/health` ping to the backend.
-- **`backend/`** — a FastAPI (`uv`) service on `:8000`: `/health`, `/auth/signup`, `/auth/signin` (SQLite, recreated on every start), and `/ai/extract`. See **Implementation status** at the end.
+- **`frontend/`** — a Next.js 16 (App Router, TypeScript) app: an icon splash at `/` (pings `/health`) and the **Mutual NDA drafter** at `/draft` (an AI chat that calls `/ai/chat`). Client components only; no persistence.
+- **`backend/`** — a FastAPI (`uv`) service on `:8000`: `/health`, `/auth/*` (SQLite, recreated on every start), and `/ai/chat` + `/ai/extract`. See **Roadmap & status** at the end.
 
 Work tracks in Jira project **PL** (`https://joonseoan180.atlassian.net`). Branch from `main`, open a PR, and put the ticket id (e.g. `PL-3`) in the branch name and PR body.
 
@@ -147,29 +147,38 @@ The drafter is one client route (`app/draft/page.tsx`); `app/page.tsx` is a smal
 
 ---
 
-## Implementation status
+## Roadmap & status
 
-### PL-4 — V1 foundation (merged)
+Jira project **PL**. Each ticket is one increment; the PR that delivered it is noted.
 
-Scaffolding only; the NDA drafter's behaviour is unchanged (its code moved from `/` to `/draft` verbatim). Auth and AI are wired but **not enforced or surfaced** in the UI.
+### Done
 
-**Backend** `backend/` — FastAPI, `uv` project (`app/main.py` factory + lifespan).
+- **PL-2 — Template dataset.** `templates/` (Common Paper Markdown, verbatim) + `catalog.json` + CC BY 4.0 notice.
+- **PL-3 — Mutual NDA prototype.** Client-only form → live preview → print-to-PDF. (Its form is what PL-5 replaced.)
+- **PL-4 — V1 foundation.** PR #7, merged to `main`. Backend (`backend/`, FastAPI + `uv`), disposable SQLite, `/auth/signup` + `/auth/signin`, `/ai/extract`, icon splash at `/`, drafter at `/draft`, one multi-stage Docker image, `scripts/{start,stop}-{linux,mac,windows}`. **Jira still shows this In Progress — move it to Done.**
 
-- `GET /health` → `{"status":"ok"}`. CORS allows the splash origin (`PRELEGAL_CORS_ORIGINS`, default `http://localhost:3000`).
-- `POST /auth/signup` (201 / 409) and `POST /auth/signin` (200 / 401) — `{email, password}`, min-8 password, email lower-cased. PBKDF2-HMAC-SHA256 hashing in `app/security.py` (stdlib only). No session/token layer; the frontend never calls these.
-- `POST /ai/extract` — `{text}` → `ExtractedNda` (fields mirror `NdaData`). LiteLLM → OpenRouter → `openrouter/openai/gpt-oss-120b` on Cerebras, Structured Outputs, per `.claude/skills/cerebras/SKILL.md` (`provider.only=["cerebras"]`, `max_tokens`). `500` if `OPENROUTER_API_KEY` is unset, `502` on upstream failure (raw errors are logged, not returned). Not called by the frontend.
-- SQLite via stdlib `sqlite3` (`app/db.py`); `PRELEGAL_DB_PATH` env, default `/tmp/prelegal.db`; dropped + recreated on startup.
-- `pytest` suite under `backend/tests/` (auth + AI with `completion` monkeypatched).
+### In review
 
-**Frontend** — `app/page.tsx` is the icon splash at `/` (SVG mark, "Enter Prelegal" → `/draft`, a `/health` status badge). The drafter is `app/draft/page.tsx`. API base is `NEXT_PUBLIC_API_BASE_URL` (build-time only; default `http://localhost:8000`).
+- **PL-5 — AI chat drafting.** PR #8, branch `feature/PL-5-ai-chat` (open, not merged). The question form is gone: `components/ChatConsole.tsx` runs a freeform chat, each turn POSTs the transcript + current `NdaData` to `POST /ai/chat`, the model returns `{reply, nda}`, and `Instrument` renders the new `nda` live. Non-streaming, nothing persisted. `_complete()` in `backend/app/ai.py` tries Cerebras (`provider.only`) and retries once without the pin on failure. **Next session: merge PR #8, then `git checkout main && git pull`.**
 
-**Packaging** — one multi-stage `Dockerfile` (Node builds the standalone bundle; `python:3.12-slim` runtime + `uv` + a copied `node` binary; `libatomic1` added for arm64). `scripts/docker-entrypoint.sh` runs uvicorn (:8000) and `node server.js` (:3000) together. `scripts/{start,stop}-{linux,mac,windows}` build the image and run/remove the container.
+### To do
 
-### PL-5 — AI chat drafting (merged)
+- **PL-6 — All document types.** Only the Mutual NDA is modelled today (`lib/nda.ts`, `lib/standardTerms.ts`, the 11 verbatim clauses, `NdaModel` in `backend/app/ai.py`). Generalise to every template in `catalog.json`: a per-document registry (cover-page schema + clause array + tokens), the chat picks the type, and an unsupported request gets a "closest we can generate" offer. `NdaData`/`NdaModel` become one case of that registry.
+- **PL-7 — Multi-user + polish.** Wire the existing `/auth/*` into the UI (signup/signin screens + a session/token layer — neither exists yet). Persist generated documents per user with a history view (SQLite, reset-on-restart is fine). Professional SaaS visual polish across every screen. A "draft — subject to legal review" disclaimer on every document.
 
-The question-series form is gone. `components/ChatConsole.tsx` is the left pane: a static opening question, then each user message goes to `POST /ai/chat` with the running transcript + current `NdaData`. The model returns `{reply, nda}`; the page swaps in the new `nda` and `Instrument` re-renders. Non-streaming, nothing persisted.
+### Backend endpoints (current)
 
-- `POST /ai/chat` (`backend/app/ai.py`) — `{messages[], nda}` → `{reply, nda}` via Structured Outputs; `NdaModel` mirrors `NdaData`. `_complete()` tries Cerebras (`provider.only`) and retries once **without** the pin on failure; `/ai/extract` uses it too. `500` without `OPENROUTER_API_KEY`, `502` on failure.
-- `components/DraftingForm.tsx` removed. `lib/api.ts` holds `API_BASE` (shared with the splash) + `postChat`.
+- `GET /health` → `{"status":"ok"}`. CORS origin from `PRELEGAL_CORS_ORIGINS` (default `http://localhost:3000`).
+- `POST /auth/signup` (201 / 409), `POST /auth/signin` (200 / 401) — `{email, password}`, min-8 password, email lower-cased, PBKDF2 hashing (`app/security.py`). **Not called by the frontend.**
+- `POST /ai/chat` — `{messages[], nda}` → `{reply, nda}`, Structured Outputs. Used by the drafter.
+- `POST /ai/extract` — `{text}` → `ExtractedNda`, one-shot. **Unused by the UI; kept for tests/scripting.**
+- All `/ai/*`: `500` without `OPENROUTER_API_KEY`, `502` on upstream failure (errors logged, not returned).
+- SQLite via stdlib `sqlite3` (`app/db.py`), `PRELEGAL_DB_PATH` (default `/tmp/prelegal.db`), dropped + recreated on startup.
 
-**Not done yet** — auth enforcement; streaming chat replies; a committed `uv.lock`; runtime-configurable API base.
+### Cross-cutting debt (fix under whatever ticket touches it)
+
+- No auth enforcement anywhere; `/auth/*` has no session/token layer and the frontend never calls it.
+- `backend/uv.lock` is not committed (resolved at image build).
+- `NEXT_PUBLIC_API_BASE_URL` is build-time only (default `http://localhost:8000`).
+- Chat is non-streaming; the `_CHAT_SYSTEM` prompt in `ai.py` sometimes over-updates `mndaTermMode`/`confTermMode` — tighten it.
+- `backend/tests/` needs `uv` or a venv with `fastapi httpx pytest litellm pydantic` (uv is not installed on the dev machine).
