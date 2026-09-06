@@ -3,28 +3,35 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type ChatMessage, postChat } from "@/lib/api";
-import { createEmptyNda, type NdaData } from "@/lib/nda";
+import { type ChatMessage, type DraftState, postChat } from "@/lib/api";
+import { emptyGenericDoc } from "@/lib/documents";
+import { createEmptyNda } from "@/lib/nda";
 import { ChatConsole } from "./ChatConsole";
 
 vi.mock("@/lib/api", () => ({ postChat: vi.fn() }));
 
 const mockedPostChat = vi.mocked(postChat);
 
+const emptyDraft = (): DraftState => ({
+  docId: "mutual-nda",
+  nda: createEmptyNda(),
+  generic: emptyGenericDoc(),
+});
+
 beforeEach(() => {
   mockedPostChat.mockReset();
 });
 
 /** Mirrors how app/draft/page.tsx owns the transcript + document state. */
-function Harness({ onNda }: { onNda?: (n: NdaData) => void }) {
-  const [nda, setNda] = useState<NdaData>(createEmptyNda());
+function Harness({ onDraft }: { onDraft?: (d: DraftState) => void }) {
+  const [draft, setDraft] = useState<DraftState>(emptyDraft);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   return (
     <ChatConsole
-      nda={nda}
-      onNdaChange={(n) => {
-        setNda(n);
-        onNda?.(n);
+      draft={draft}
+      onDraftChange={(d) => {
+        setDraft(d);
+        onDraft?.(d);
       }}
       messages={messages}
       onMessagesChange={setMessages}
@@ -33,18 +40,23 @@ function Harness({ onNda }: { onNda?: (n: NdaData) => void }) {
 }
 
 describe("ChatConsole", () => {
-  it("opens with an assistant question", () => {
+  it("opens by asking which document to draft", () => {
     render(<Harness />);
-    expect(screen.getByText(/who are the two parties/i)).toBeInTheDocument();
+    expect(screen.getByText(/what kind of agreement/i)).toBeInTheDocument();
   });
 
-  it("sends a message and applies the returned NDA", async () => {
+  it("sends a message and applies the returned draft", async () => {
     const user = userEvent.setup();
     const nextNda = { ...createEmptyNda(), governingLaw: "Delaware" };
-    mockedPostChat.mockResolvedValue({ reply: "Thanks — noted.", nda: nextNda });
-    const onNda = vi.fn();
+    mockedPostChat.mockResolvedValue({
+      reply: "Thanks — noted.",
+      docId: "mutual-nda",
+      nda: nextNda,
+      generic: emptyGenericDoc(),
+    });
+    const onDraft = vi.fn();
 
-    render(<Harness onNda={onNda} />);
+    render(<Harness onDraft={onDraft} />);
 
     await user.type(
       screen.getByRole("textbox", { name: /message the drafting assistant/i }),
@@ -56,7 +68,9 @@ describe("ChatConsole", () => {
     await waitFor(() =>
       expect(screen.getByText("Thanks — noted.")).toBeInTheDocument(),
     );
-    expect(onNda).toHaveBeenCalledWith(nextNda);
+    expect(onDraft).toHaveBeenCalledWith(
+      expect.objectContaining({ docId: "mutual-nda", nda: nextNda }),
+    );
     expect(mockedPostChat).toHaveBeenCalledWith(
       [{ role: "user", content: "Governing law is Delaware" }],
       expect.anything(),
@@ -82,11 +96,33 @@ describe("ChatConsole", () => {
 
     mockedPostChat.mockResolvedValueOnce({
       reply: "back now",
+      docId: "mutual-nda",
       nda: createEmptyNda(),
+      generic: emptyGenericDoc(),
     });
     await user.click(screen.getByRole("button", { name: /try again/i }));
     await waitFor(() =>
       expect(screen.getByText("back now")).toBeInTheDocument(),
     );
+  });
+
+  it("returns focus to the input after a reply lands", async () => {
+    const user = userEvent.setup();
+    mockedPostChat.mockResolvedValue({
+      reply: "ok",
+      docId: "mutual-nda",
+      nda: createEmptyNda(),
+      generic: emptyGenericDoc(),
+    });
+
+    render(<Harness />);
+    const box = screen.getByRole("textbox", {
+      name: /message the drafting assistant/i,
+    });
+
+    await user.type(box, "hello");
+    await user.click(screen.getByRole("button", { name: /send/i }));
+
+    await waitFor(() => expect(box).toHaveFocus());
   });
 });
