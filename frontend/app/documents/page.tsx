@@ -15,6 +15,26 @@ import { DOCUMENTS } from "@/lib/documents";
 
 type Load = "loading" | "ready" | "error";
 
+/** Shared list loader for the mount effect and the retry button. Module-level so
+ *  it holds no component state directly; the caller passes the setters. */
+async function loadDocuments(
+  token: string,
+  setDocs: (docs: DocumentSummary[]) => void,
+  setLoad: (load: Load) => void,
+  alive: () => boolean = () => true,
+): Promise<void> {
+  setLoad("loading");
+  try {
+    const rows = await listDocuments(token);
+    if (alive()) {
+      setDocs(rows);
+      setLoad("ready");
+    }
+  } catch {
+    if (alive()) setLoad("error");
+  }
+}
+
 function formatDate(raw: string): string {
   // SQLite `datetime('now')` gives "YYYY-MM-DD HH:MM:SS" in UTC.
   const date = new Date(raw.replace(" ", "T") + "Z");
@@ -32,36 +52,21 @@ export default function DocumentsPage() {
   const router = useRouter();
   const [docs, setDocs] = useState<DocumentSummary[]>([]);
   const [load, setLoad] = useState<Load>("loading");
+  const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
     if (ready && !user) router.replace("/signin?next=/documents");
   }, [ready, user, router]);
 
-  // Used by the retry button and after a delete — both event handlers, so
-  // setting state here is fine.
-  const refresh = useCallback(async () => {
-    if (!token) return;
-    setLoad("loading");
-    try {
-      setDocs(await listDocuments(token));
-      setLoad("ready");
-    } catch {
-      setLoad("error");
-    }
+  const refresh = useCallback(() => {
+    setActionError(null);
+    if (token) void loadDocuments(token, setDocs, setLoad);
   }, [token]);
 
   useEffect(() => {
     if (!token) return;
     let cancelled = false;
-    listDocuments(token)
-      .then((rows) => {
-        if (cancelled) return;
-        setDocs(rows);
-        setLoad("ready");
-      })
-      .catch(() => {
-        if (!cancelled) setLoad("error");
-      });
+    void loadDocuments(token, setDocs, setLoad, () => !cancelled);
     return () => {
       cancelled = true;
     };
@@ -69,8 +74,13 @@ export default function DocumentsPage() {
 
   async function onDelete(id: number) {
     if (!token) return;
-    await deleteDocument(token, id).catch(() => {});
-    void refresh();
+    setActionError(null);
+    try {
+      await deleteDocument(token, id);
+      refresh();
+    } catch {
+      setActionError("Couldn't delete that document. Try again.");
+    }
   }
 
   return (
@@ -86,6 +96,12 @@ export default function DocumentsPage() {
               </span>
             )}
           </div>
+
+          {actionError && (
+            <p className="docket-status" role="alert">
+              {actionError}
+            </p>
+          )}
 
           {!ready || (ready && !user) ? (
             <p className="docket-status">Redirecting to sign in…</p>

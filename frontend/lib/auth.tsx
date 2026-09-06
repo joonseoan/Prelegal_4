@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
 } from "react";
 
@@ -96,20 +97,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signOut = useCallback(() => {
-    const current = readToken();
+    // `token` state is the source of truth; readToken() is a fallback for the
+    // (unusual) case where storage is available now but wasn't at sign-in.
+    const current = token ?? readToken();
     if (current) void signout(current).catch(() => {});
     writeToken(null);
     setToken(null);
     setUser(null);
-  }, []);
+  }, [token]);
 
-  return (
-    <AuthContext.Provider
-      value={{ user, token, ready, signIn, signUp, signOut }}
-    >
-      {children}
-    </AuthContext.Provider>
+  const value = useMemo(
+    () => ({ user, token, ready, signIn, signUp, signOut }),
+    [user, token, ready, signIn, signUp, signOut],
   );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth(): AuthValue {

@@ -28,7 +28,13 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const { signIn, signUp } = useAuth();
   const router = useRouter();
   const params = useSearchParams();
-  const next = params.get("next") || "/draft";
+  // Only follow `next` when it is a local path ("/foo") — never "//host" or an
+  // absolute URL, which router.push would treat as an external redirect.
+  const requested = params.get("next") || "";
+  const next =
+    requested.startsWith("/") && !requested.startsWith("//")
+      ? requested
+      : "/draft";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

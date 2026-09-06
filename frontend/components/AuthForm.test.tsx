@@ -8,9 +8,11 @@ import { AuthForm } from "./AuthForm";
 
 const { push } = vi.hoisted(() => ({ push: vi.fn() }));
 
+const { nextParam } = vi.hoisted(() => ({ nextParam: { value: "next=/documents" } }));
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push }),
-  useSearchParams: () => new URLSearchParams("next=/documents"),
+  useSearchParams: () => new URLSearchParams(nextParam.value),
 }));
 
 vi.mock("@/lib/api", () => {
@@ -39,6 +41,7 @@ const renderForm = () =>
 
 beforeEach(() => {
   window.localStorage.clear();
+  nextParam.value = "next=/documents";
 });
 
 describe("AuthForm", () => {
@@ -60,6 +63,23 @@ describe("AuthForm", () => {
       "correct horse",
     );
     expect(push).toHaveBeenCalledWith("/documents");
+  });
+
+  it("ignores an external `next` and falls back to /draft", async () => {
+    nextParam.value = "next=https://evil.example/phish";
+    vi.mocked(signin).mockResolvedValue({
+      id: 1,
+      email: "casey@example.com",
+      token: "tok",
+    });
+    const user = userEvent.setup();
+    renderForm();
+
+    await user.type(screen.getByLabelText("Email"), "casey@example.com");
+    await user.type(screen.getByLabelText("Password"), "correct horse");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+    expect(push).toHaveBeenCalledWith("/draft");
   });
 
   it("surfaces the server's error and stays on the form", async () => {

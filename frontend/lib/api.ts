@@ -106,7 +106,15 @@ async function request<T>(
   if (!res.ok) {
     const detail = await res
       .json()
-      .then((d) => (typeof d?.detail === "string" ? d.detail : null))
+      .then((d) => {
+        // FastAPI sends a string `detail` for our HTTPExceptions, but a list of
+        // {loc, msg, type} for 422 request-validation errors.
+        if (typeof d?.detail === "string") return d.detail;
+        if (Array.isArray(d?.detail) && d.detail[0]?.msg) {
+          return String(d.detail[0].msg).replace(/^(Value error|Assertion failed), /, "");
+        }
+        return null;
+      })
       .catch(() => null);
     throw new ApiError(res.status, detail ?? `Request failed (${res.status}).`);
   }
@@ -191,21 +199,21 @@ export async function postChat(
   draft: DraftState,
   signal?: AbortSignal,
 ): Promise<ChatReply> {
-  const res = await fetch(`${API_BASE}/ai/chat`, {
+  const data = await request<{
+    reply: string;
+    docId: string;
+    nda: NdaData;
+    generic: WireGeneric;
+  }>("/ai/chat", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    signal,
     body: JSON.stringify({
       messages,
       docId: draft.docId,
       nda: draft.nda,
       generic: toWireGeneric(draft.generic),
     }),
-    signal,
   });
-  if (!res.ok) {
-    throw new Error(`chat request failed (${res.status})`);
-  }
-  const data = await res.json();
   return {
     reply: data.reply,
     docId: isDocId(data.docId) ? data.docId : draft.docId,
