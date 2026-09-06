@@ -1,25 +1,24 @@
 "use client";
 
+import { useEffect, useRef } from "react";
+
 import type { NdaData, PartyData } from "@/lib/nda";
+import { PartiesFieldset } from "./PartiesFieldset";
 
 interface DraftingFormProps {
   data: NdaData;
   onChange: (next: NdaData) => void;
+  /** Focus the first field on mount (used when the document type changes). */
+  autoFocus?: boolean;
 }
 
-const PARTY_FIELDS: { key: keyof PartyData; label: string; placeholder: string }[] =
-  [
-    { key: "company", label: "Company", placeholder: "Acme, Inc." },
-    { key: "signatory", label: "Signatory", placeholder: "Dana Reyes" },
-    { key: "title", label: "Title", placeholder: "CEO" },
-    {
-      key: "noticeAddress",
-      label: "Notice address",
-      placeholder: "legal@acme.com",
-    },
-  ];
+export function DraftingForm({ data, onChange, autoFocus }: DraftingFormProps) {
+  const purposeRef = useRef<HTMLTextAreaElement>(null);
 
-export function DraftingForm({ data, onChange }: DraftingFormProps) {
+  useEffect(() => {
+    if (autoFocus) purposeRef.current?.focus();
+  }, [autoFocus]);
+
   const set = (patch: Partial<NdaData>) => onChange({ ...data, ...patch });
   const setParty = (
     which: "party1" | "party2",
@@ -48,6 +47,7 @@ export function DraftingForm({ data, onChange }: DraftingFormProps) {
               How the disclosed Confidential Information may be used.
             </span>
             <textarea
+              ref={purposeRef}
               aria-labelledby="lbl-purpose"
               value={data.purpose}
               onChange={(e) => set({ purpose: e.target.value })}
@@ -213,32 +213,11 @@ export function DraftingForm({ data, onChange }: DraftingFormProps) {
           <div className="field-idx">06</div>
           <div className="field-body">
             <span className="field-label">The parties</span>
-            <div className="party-grid">
-              {(["party1", "party2"] as const).map((which, i) => (
-                <div className="party-col" key={which}>
-                  <h4>{i === 0 ? "Party 1" : "Party 2"}</h4>
-                  {PARTY_FIELDS.map((field) => {
-                    const id = `f-${which}-${field.key}`;
-                    return (
-                      <div key={field.key}>
-                        <label className="sub" htmlFor={id}>
-                          {field.label}
-                        </label>
-                        <input
-                          id={id}
-                          type="text"
-                          value={data[which][field.key]}
-                          onChange={(e) =>
-                            setParty(which, { [field.key]: e.target.value })
-                          }
-                          placeholder={field.placeholder}
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
+            <PartiesFieldset
+              party1={data.party1}
+              party2={data.party2}
+              onChange={setParty}
+            />
           </div>
         </div>
       </div>

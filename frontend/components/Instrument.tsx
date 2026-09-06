@@ -10,13 +10,17 @@ import {
   STANDARD_TERMS_ATTRIBUTION,
 } from "@/lib/standardTerms";
 import { Blank } from "./Blank";
-import { renderRichText } from "./RichText";
+import { ClauseList } from "./ClauseList";
+import { SignatureBlock } from "./SignatureBlock";
 
 interface InstrumentProps {
   data: NdaData;
 }
 
-/** The rendered agreement: filled Cover Page + verbatim Standard Terms. Prints. */
+const SIG_INTRO =
+  "By signing this Cover Page, each party agrees to enter into this MNDA as of the Effective Date.";
+
+/** The rendered Mutual NDA: filled Cover Page + verbatim Standard Terms. Prints. */
 export function Instrument({ data }: InstrumentProps) {
   const values = standardTermsValues(data);
   const parties = [
@@ -83,66 +87,10 @@ export function Instrument({ data }: InstrumentProps) {
         <p className="cp-body">None.</p>
       </section>
 
-      <p className="sig-intro">
-        By signing this Cover Page, each party agrees to enter into this MNDA as
-        of the Effective Date.
-      </p>
-      <table className="sig">
-        <thead>
-          <tr>
-            <th aria-hidden="true" />
-            {parties.map(({ label }) => (
-              <th key={label}>{label}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td className="row-h">Signature</td>
-            {parties.map(({ label }) => (
-              <td key={label}>
-                <span className="sig-blank-line" />
-              </td>
-            ))}
-          </tr>
-          {(
-            [
-              ["Name", "signatory", "print name"],
-              ["Title", "title", "title"],
-              ["Company", "company", "company"],
-              ["Notice address", "noticeAddress", "email or postal address"],
-            ] as const
-          ).map(([rowLabel, key, prompt]) => (
-            <tr key={rowLabel}>
-              <td className="row-h">{rowLabel}</td>
-              {parties.map(({ label, party }) => (
-                <td key={label}>
-                  <Blank value={party[key]} prompt={prompt} />
-                </td>
-              ))}
-            </tr>
-          ))}
-          <tr>
-            <td className="row-h">Date</td>
-            {parties.map(({ label }) => (
-              <td key={label}>
-                <span className="sig-blank-line" />
-              </td>
-            ))}
-          </tr>
-        </tbody>
-      </table>
+      <SignatureBlock parties={parties} intro={SIG_INTRO} />
 
       <p className="section-label">Standard Terms</p>
-      {STANDARD_TERMS.map((clause, index) => (
-        <div className="clause" key={clause.heading}>
-          <span className="clause-n">{index + 1}.</span>
-          <p>
-            <strong>{clause.heading}.</strong>{" "}
-            {renderRichText(clause.body, values)}
-          </p>
-        </div>
-      ))}
+      <ClauseList clauses={STANDARD_TERMS} values={values} />
 
       <p className="doc-foot">{STANDARD_TERMS_ATTRIBUTION}</p>
     </article>

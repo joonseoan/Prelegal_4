@@ -2,37 +2,44 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { type ChatMessage, postChat } from "@/lib/api";
-import type { NdaData } from "@/lib/nda";
+import { type ChatMessage, type DraftState, postChat } from "@/lib/api";
 
 interface ChatConsoleProps {
-  nda: NdaData;
-  onNdaChange: (next: NdaData) => void;
+  draft: DraftState;
+  onDraftChange: (next: DraftState) => void;
   /** Transcript is owned by the page so it survives a mode switch. */
   messages: ChatMessage[];
   onMessagesChange: (next: ChatMessage[]) => void;
 }
 
 const OPENING =
-  "Let's put together your Mutual NDA. Who are the two parties — their full legal names?";
+  "What kind of agreement do you need? I can draft a Mutual NDA, an AI Addendum, a Design Partner Agreement, or a Service Level Agreement.";
 
 type Status = "idle" | "sending" | "error";
 
 export function ChatConsole({
-  nda,
-  onNdaChange,
+  draft,
+  onDraftChange,
   messages,
   onMessagesChange,
 }: ChatConsoleProps) {
   const [input, setInput] = useState("");
   const [status, setStatus] = useState<Status>("idle");
   const logRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const acRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     const el = logRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages, status]);
+
+  // Return focus to the input whenever we are not mid-request (on mount, after a
+  // reply lands, after an error) so the user can keep answering without reaching
+  // for the mouse.
+  useEffect(() => {
+    if (status !== "sending") inputRef.current?.focus();
+  }, [status]);
 
   // Drop any in-flight request when the console unmounts (e.g. mode switch),
   // so its response can't land on top of the user's later edits.
@@ -44,10 +51,10 @@ export function ChatConsole({
     acRef.current = ac;
     setStatus("sending");
     try {
-      const { reply, nda: nextNda } = await postChat(history, nda, ac.signal);
+      const { reply, ...next } = await postChat(history, draft, ac.signal);
       if (ac.signal.aborted) return;
       onMessagesChange([...history, { role: "assistant", content: reply }]);
-      onNdaChange(nextNda);
+      onDraftChange(next);
       setStatus("idle");
     } catch {
       if (ac.signal.aborted) return;
@@ -106,6 +113,7 @@ export function ChatConsole({
         }}
       >
         <textarea
+          ref={inputRef}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {

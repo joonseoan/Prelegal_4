@@ -1,11 +1,15 @@
 "use client";
 
+import { DOCUMENTS, DOCUMENT_LIST, type DocId } from "@/lib/documents";
+
 export type DraftMode = "ai" | "manual";
 
 interface AppBarProps {
   mode: DraftMode;
   onModeChange: (next: DraftMode) => void;
   onDownload: () => void;
+  docId?: DocId;
+  onDocIdChange?: (next: DocId) => void;
 }
 
 /** Explicit theme override; viewer / OS preference wins until this is clicked. */
@@ -18,19 +22,39 @@ function toggleTheme() {
   root.dataset.theme = isDark ? "light" : "dark";
 }
 
-export function AppBar({ mode, onModeChange, onDownload }: AppBarProps) {
+export function AppBar({
+  mode,
+  onModeChange,
+  onDownload,
+  docId = "mutual-nda",
+  onDocIdChange,
+}: AppBarProps) {
   return (
     <header className="bar">
       <div className="brand">
         <span className="wordmark">
           Pre<b>legal</b>
         </span>
-        <span className="doc-chip">
-          Mutual NDA · Common Paper Standard Terms v1.0
-        </span>
+        <span className="doc-chip">{DOCUMENTS[docId].chip}</span>
       </div>
 
       <div className="bar-actions">
+        {mode === "manual" && onDocIdChange && (
+          <label className="doc-select">
+            <span className="sr-only">Document type</span>
+            <select
+              value={docId}
+              onChange={(e) => onDocIdChange(e.target.value as DocId)}
+              aria-label="Document type"
+            >
+              {DOCUMENT_LIST.map((doc) => (
+                <option key={doc.id} value={doc.id}>
+                  {doc.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <div className="mode-toggle" role="group" aria-label="Drafting mode">
           <button
             type="button"

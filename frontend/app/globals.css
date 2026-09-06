@@ -222,6 +222,37 @@ body {
   color: var(--ink);
 }
 
+/* Document-type picker — shown in the app bar in manual mode. */
+.doc-select {
+  display: inline-flex;
+}
+
+.doc-select select {
+  height: 34px;
+  padding: 0 26px 0 10px;
+  border: 1px solid var(--field-edge);
+  border-radius: 8px;
+  background: var(--field);
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .ghost-btn {
   display: inline-grid;
   place-items: center;
@@ -768,9 +799,19 @@ textarea::placeholder {
 
 .clause {
   display: grid;
-  grid-template-columns: 30px 1fr;
+  grid-template-columns: 34px 1fr;
   column-gap: 8px;
   margin: 0 0 15px;
+}
+
+/* A numbered section header (no body): its children carry the prose. */
+.clause.is-section {
+  margin-top: 22px;
+  margin-bottom: 10px;
+}
+
+.section-label + .clause.is-section {
+  margin-top: 0;
 }
 
 .clause-n {
@@ -780,6 +821,7 @@ textarea::placeholder {
 
 .clause p {
   margin: 0;
+  white-space: pre-line;
 }
 
 .clause strong {

@@ -2,13 +2,22 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { postChat } from "@/lib/api";
+import { type DraftState, postChat } from "@/lib/api";
+import { emptyGenericDoc } from "@/lib/documents";
 import { createEmptyNda } from "@/lib/nda";
 import DraftPage from "./page";
 
 vi.mock("@/lib/api", () => ({ postChat: vi.fn() }));
 
 const mockedPostChat = vi.mocked(postChat);
+
+const reply = (over: Partial<DraftState> = {}) => ({
+  reply: "Noted.",
+  docId: "mutual-nda" as const,
+  nda: createEmptyNda(),
+  generic: emptyGenericDoc(),
+  ...over,
+});
 
 describe("draft page", () => {
   it("shows the AI chat by default alongside the live document", () => {
@@ -39,10 +48,7 @@ describe("draft page", () => {
 
   it("keeps the document and the transcript when switching modes", async () => {
     const user = userEvent.setup();
-    mockedPostChat.mockResolvedValue({
-      reply: "Noted.",
-      nda: createEmptyNda(),
-    });
+    mockedPostChat.mockResolvedValue(reply());
     const { container } = render(<DraftPage />);
 
     await user.type(
@@ -67,7 +73,7 @@ describe("draft page", () => {
 
   it("drops an in-flight reply that lands after switching to Manual", async () => {
     const user = userEvent.setup();
-    let resolvePending: (v: { reply: string; nda: ReturnType<typeof createEmptyNda> }) => void = () => {};
+    let resolvePending: (v: ReturnType<typeof reply>) => void = () => {};
     mockedPostChat.mockReturnValue(
       new Promise((r) => {
         resolvePending = r;
@@ -87,13 +93,35 @@ describe("draft page", () => {
       "manual purpose",
     );
 
-    resolvePending({
-      reply: "done",
-      nda: { ...createEmptyNda(), purpose: "AI PURPOSE" },
-    });
+    resolvePending(
+      reply({ nda: { ...createEmptyNda(), purpose: "AI PURPOSE" } }),
+    );
     await Promise.resolve();
 
     expect(container.querySelector(".sheet")).toHaveTextContent("manual purpose");
     expect(container.querySelector(".sheet")).not.toHaveTextContent("AI PURPOSE");
+  });
+
+  it("switches the whole document when a type is picked in Manual mode", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<DraftPage />);
+
+    await user.click(screen.getByRole("button", { name: "Manual" }));
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: /document type/i }),
+      "Design Partner Agreement",
+    );
+
+    expect(container.querySelector(".doc-title")).toHaveTextContent(
+      "Design Partner Agreement",
+    );
+    // Key Terms form field + a clause unique to the Design Partner terms
+    expect(screen.getByLabelText("Chosen Courts")).toBeInTheDocument();
+    expect(container.querySelector(".sheet")).toHaveTextContent(
+      "Design Partner Overview",
+    );
+    expect(container.querySelector(".doc-chip")).toHaveTextContent(
+      "Design Partner",
+    );
   });
 });

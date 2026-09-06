@@ -1,3 +1,4 @@
+import type { DocId, GenericDoc } from "./documents";
 import type { NdaData } from "./nda";
 
 /** Backend base URL. Build-time only; defaults to the local Docker setup. */
@@ -11,21 +12,27 @@ export interface ChatMessage {
   content: string;
 }
 
-export interface ChatReply {
-  reply: string;
+/** The document being drafted: which type, plus both possible payloads. */
+export interface DraftState {
+  docId: DocId;
   nda: NdaData;
+  generic: GenericDoc;
 }
 
-/** POST the transcript + current NDA to the backend; get a reply + updated NDA. */
+export interface ChatReply extends DraftState {
+  reply: string;
+}
+
+/** POST the transcript + current draft to the backend; get a reply + updated draft. */
 export async function postChat(
   messages: ChatMessage[],
-  nda: NdaData,
+  draft: DraftState,
   signal?: AbortSignal,
 ): Promise<ChatReply> {
   const res = await fetch(`${API_BASE}/ai/chat`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ messages, nda }),
+    body: JSON.stringify({ messages, ...draft }),
     signal,
   });
   if (!res.ok) {

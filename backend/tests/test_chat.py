@@ -7,6 +7,8 @@ import pytest
 
 from app import ai
 
+EMPTY_PARTY = {"company": "", "signatory": "", "title": "", "noticeAddress": ""}
+
 EMPTY_NDA = {
     "purpose": "",
     "effectiveDate": "",
@@ -16,9 +18,22 @@ EMPTY_NDA = {
     "confTermYears": 1,
     "governingLaw": "",
     "jurisdiction": "",
-    "party1": {"company": "", "signatory": "", "title": "", "noticeAddress": ""},
-    "party2": {"company": "", "signatory": "", "title": "", "noticeAddress": ""},
+    "party1": dict(EMPTY_PARTY),
+    "party2": dict(EMPTY_PARTY),
 }
+
+EMPTY_GENERIC = {"values": {}, "party1": dict(EMPTY_PARTY), "party2": dict(EMPTY_PARTY)}
+
+
+def _reply(**over):
+    payload = {
+        "reply": "Got it. Who is the other party?",
+        "docId": "mutual-nda",
+        "nda": EMPTY_NDA,
+        "generic": EMPTY_GENERIC,
+    }
+    payload.update(over)
+    return payload
 
 
 def _fake_response(payload: dict):
@@ -33,7 +48,7 @@ def _api_key(monkeypatch):
 
 def test_chat_returns_reply_and_updated_nda(client, monkeypatch, _api_key):
     updated = {**EMPTY_NDA, "party1": {**EMPTY_NDA["party1"], "company": "Acme Inc."}}
-    payload = {"reply": "Got it. Who is the other party?", "nda": updated}
+    payload = _reply(nda=updated)
 
     captured = {}
 
@@ -54,15 +69,74 @@ def test_chat_returns_reply_and_updated_nda(client, monkeypatch, _api_key):
     assert response.status_code == 200
     body = response.json()
     assert body["reply"] == payload["reply"]
+    assert body["docId"] == "mutual-nda"
     assert body["nda"]["party1"]["company"] == "Acme Inc."
-    # system prompt carries the current NDA; history is forwarded
+    # system prompt carries the current state; history is forwarded
     assert captured["messages"][0]["role"] == "system"
+    assert "Current state JSON" in captured["messages"][0]["content"]
     assert captured["messages"][-1]["content"] == "Party 1 is Acme Inc."
     assert captured["extra_body"] == {"provider": {"only": ["cerebras"]}}
 
 
+def test_chat_fills_generic_document(client, monkeypatch, _api_key):
+    generic = {
+        **EMPTY_GENERIC,
+        "values": {"provider": "Acme Inc.", "targetUptime": "99.9%"},
+    }
+    monkeypatch.setattr(
+        ai, "completion", lambda **_: _fake_response(_reply(docId="sla", generic=generic))
+    )
+
+    response = client.post(
+        "/ai/chat",
+        json={
+            "messages": [{"role": "user", "content": "An SLA for Acme at 99.9%"}],
+            "docId": "sla",
+            "generic": EMPTY_GENERIC,
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["docId"] == "sla"
+    assert body["generic"]["values"]["targetUptime"] == "99.9%"
+
+
+def test_chat_coerces_an_unknown_doc_id_back_to_the_request(
+    client, monkeypatch, _api_key
+):
+    monkeypatch.setattr(
+        ai,
+        "completion",
+        lambda **_: _fake_response(_reply(docId="employment-agreement")),
+    )
+
+    response = client.post(
+        "/ai/chat",
+        json={"messages": [{"role": "user", "content": "hi"}], "docId": "design-partner"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["docId"] == "design-partner"
+
+
+def test_chat_prompt_demands_a_follow_up_question(client, monkeypatch, _api_key):
+    captured = {}
+
+    def fake_completion(**kwargs):
+        captured.update(kwargs)
+        return _fake_response(_reply())
+
+    monkeypatch.setattr(ai, "completion", fake_completion)
+    client.post("/ai/chat", json={"messages": [{"role": "user", "content": "hi"}]})
+
+    system = captured["messages"][0]["content"]
+    assert "MUST end with exactly one specific question" in system
+    assert "closest supported type" in system
+
+
 def test_chat_falls_back_when_cerebras_call_fails(client, monkeypatch, _api_key):
-    payload = {"reply": "ok", "nda": EMPTY_NDA}
+    payload = _reply(reply="ok")
     calls = []
 
     def flaky_completion(**kwargs):

@@ -10,6 +10,12 @@
 export interface Clause {
   heading: string;
   body: string;
+  /**
+   * Outline number like `"1"` or `"3.2"`. When set, it is shown instead of the
+   * array index and its dot-depth drives indentation. A clause with an empty
+   * `body` renders as a section header. Unused by the flat MNDA clauses below.
+   */
+  number?: string;
 }
 
 export const STANDARD_TERMS: Clause[] = [

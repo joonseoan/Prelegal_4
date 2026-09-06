@@ -10,6 +10,7 @@ provider and `max_tokens` keeps the request inside the account's credit budget.
   the UI; kept for tests / scripting).
 """
 
+import json
 import logging
 import os
 from typing import Literal
@@ -18,6 +19,7 @@ from fastapi import APIRouter, HTTPException, status
 from litellm import completion
 from pydantic import BaseModel, Field
 
+from app.documents import SUPPORTED, catalog_prompt
 from app.models import ExtractRequest
 
 logger = logging.getLogger(__name__)
@@ -75,32 +77,61 @@ class ChatMessage(BaseModel):
     content: str
 
 
+class GenericDocModel(BaseModel):
+    """Deal-specific state for every document type except the Mutual NDA."""
+
+    values: dict[str, str] = Field(default_factory=dict)
+    party1: PartyModel = Field(default_factory=PartyModel)
+    party2: PartyModel = Field(default_factory=PartyModel)
+
+
 class ChatRequest(BaseModel):
     messages: list[ChatMessage]
-    nda: NdaModel
+    docId: str = "mutual-nda"
+    nda: NdaModel = Field(default_factory=NdaModel)
+    generic: GenericDocModel = Field(default_factory=GenericDocModel)
 
 
 class ChatResponse(BaseModel):
     reply: str
+    docId: str
     nda: NdaModel
+    generic: GenericDocModel
 
 
 _CHAT_SYSTEM = (
-    "You help a user draft a Common Paper Mutual NDA by chatting with them. Ask "
-    "one short question at a time about the fields that are still missing or "
-    "unclear, in a natural order (the two parties first, then purpose, effective "
-    "date, terms, governing law and jurisdiction). When the user gives you "
-    "information, fill it into the NDA. Always return the COMPLETE nda object, "
-    "carrying over everything already set. Keep replies to one or two sentences. "
-    "Use yyyy-mm-dd for effectiveDate. Set mndaTermMode to 'open' (or "
-    "confTermMode to 'perpetuity') when the user wants no fixed end date. When "
-    "every field is filled, say so and invite the user to review and download.\n\n"
-    "Current NDA JSON:\n"
+    "You help a user draft a legal agreement by chatting with them.\n\n"
+    + catalog_prompt()
+    + "\n\n"
+    "How to work:\n"
+    "1. First establish which document type the user wants and set `docId` to it. "
+    "If they ask for a type that is NOT supported, say plainly that you cannot "
+    "generate it, name the closest supported type, and set `docId` to that "
+    "closest type before continuing.\n"
+    "2. Ask ONE short question at a time about the fields that are still missing "
+    "or unclear, the two parties first. Whenever any field is still empty or "
+    "ambiguous, your reply MUST end with exactly one specific question asking for "
+    "the next missing piece.\n"
+    "3. When the user gives information, fill it in. For docId 'mutual-nda' use "
+    "the `nda` object (yyyy-mm-dd for effectiveDate; mndaTermMode 'open' / "
+    "confTermMode 'perpetuity' when there is no fixed end date). For every other "
+    "docId put each Key Term into `generic.values` under its token, and the two "
+    "parties into `generic.party1` / `generic.party2`.\n"
+    "4. Always return the COMPLETE object, carrying over everything already set. "
+    "Keep replies to one or two sentences.\n"
+    "5. Only when every field is filled: say the draft is complete and invite the "
+    "user to review and download (no question needed then).\n\n"
+    "Current state JSON:\n"
 )
 
 
-def run_chat(messages: list[ChatMessage], nda: NdaModel) -> ChatResponse:
-    llm_messages = [{"role": "system", "content": _CHAT_SYSTEM + nda.model_dump_json()}]
+def run_chat(
+    messages: list[ChatMessage], doc_id: str, nda: NdaModel, generic: GenericDocModel
+) -> ChatResponse:
+    state = {"docId": doc_id, "nda": nda.model_dump(), "generic": generic.model_dump()}
+    llm_messages = [
+        {"role": "system", "content": _CHAT_SYSTEM + json.dumps(state)}
+    ]
     llm_messages += [{"role": m.role, "content": m.content} for m in messages]
     response = _complete(
         model=MODEL,
@@ -109,13 +140,16 @@ def run_chat(messages: list[ChatMessage], nda: NdaModel) -> ChatResponse:
         reasoning_effort="low",
         max_tokens=4000,
     )
-    return ChatResponse.model_validate_json(response.choices[0].message.content)
+    result = ChatResponse.model_validate_json(response.choices[0].message.content)
+    if result.docId not in SUPPORTED:
+        result.docId = doc_id
+    return result
 
 
 @router.post("/chat", response_model=ChatResponse)
 def chat(body: ChatRequest) -> ChatResponse:
     try:
-        return run_chat(body.messages, body.nda)
+        return run_chat(body.messages, body.docId, body.nda, body.generic)
     except MissingApiKey:
         logger.exception("AI chat is not configured")
         raise HTTPException(

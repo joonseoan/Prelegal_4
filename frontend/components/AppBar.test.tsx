@@ -56,4 +56,52 @@ describe("AppBar", () => {
     fireEvent.click(manual);
     expect(onModeChange).toHaveBeenCalledWith("manual");
   });
+
+  it("shows the chip for the active document type", () => {
+    const { container, rerender } = render(
+      <AppBar mode="ai" onModeChange={noop} onDownload={noop} docId="sla" />,
+    );
+    expect(container.querySelector(".doc-chip")).toHaveTextContent("SLA");
+
+    rerender(
+      <AppBar
+        mode="ai"
+        onModeChange={noop}
+        onDownload={noop}
+        docId="ai-addendum"
+      />,
+    );
+    expect(container.querySelector(".doc-chip")).toHaveTextContent("AI Addendum");
+  });
+
+  it("offers the document-type picker only in manual mode", () => {
+    const onDocIdChange = vi.fn();
+    const { rerender } = render(
+      <AppBar
+        mode="ai"
+        onModeChange={noop}
+        onDownload={noop}
+        docId="mutual-nda"
+        onDocIdChange={onDocIdChange}
+      />,
+    );
+    expect(
+      screen.queryByRole("combobox", { name: /document type/i }),
+    ).not.toBeInTheDocument();
+
+    rerender(
+      <AppBar
+        mode="manual"
+        onModeChange={noop}
+        onDownload={noop}
+        docId="mutual-nda"
+        onDocIdChange={onDocIdChange}
+      />,
+    );
+    fireEvent.change(
+      screen.getByRole("combobox", { name: /document type/i }),
+      { target: { value: "sla" } },
+    );
+    expect(onDocIdChange).toHaveBeenCalledWith("sla");
+  });
 });
