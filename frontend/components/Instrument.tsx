@@ -11,6 +11,7 @@ import {
 } from "@/lib/standardTerms";
 import { Blank } from "./Blank";
 import { ClauseList } from "./ClauseList";
+import { DraftDisclaimer } from "./DraftDisclaimer";
 import { SignatureBlock } from "./SignatureBlock";
 
 interface InstrumentProps {
@@ -30,6 +31,7 @@ export function Instrument({ data }: InstrumentProps) {
 
   return (
     <article className="sheet">
+      <DraftDisclaimer />
       <p className="doc-kicker">Cover Page</p>
       <h1 className="doc-title anim-settle">Mutual Non-Disclosure Agreement</h1>
       <div className="title-rule anim-settle" />

@@ -44,6 +44,147 @@ const fromWireGeneric = (g: WireGeneric): GenericDoc => ({
   party2: g.party2 ?? emptyParty(),
 });
 
+// --------------------------------------------------------------------------- //
+// Auth + document library (PL-7). Sessions are an opaque bearer token minted by
+// /auth/signup and /auth/signin; every /documents call carries it.
+// --------------------------------------------------------------------------- //
+
+export interface AuthUser {
+  id: number;
+  email: string;
+}
+
+export interface AuthSession extends AuthUser {
+  token: string;
+}
+
+/** The drafter state we snapshot into a saved document. */
+export interface DocumentPayload {
+  nda: NdaData;
+  generic: GenericDoc;
+}
+
+export interface DocumentSummary {
+  id: number;
+  docId: DocId;
+  title: string;
+  createdAt: string;
+}
+
+export interface DocumentDetail extends DocumentSummary {
+  payload: DocumentPayload;
+}
+
+/** A failed API call; `status` is the HTTP code (0 if the request never landed). */
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+async function request<T>(
+  path: string,
+  init: RequestInit & { token?: string } = {},
+): Promise<T> {
+  const { token, headers, ...rest } = init;
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      ...rest,
+      headers: {
+        ...(rest.body ? { "content-type": "application/json" } : {}),
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+        ...headers,
+      },
+    });
+  } catch {
+    throw new ApiError(0, "Can't reach the server.");
+  }
+  if (!res.ok) {
+    const detail = await res
+      .json()
+      .then((d) => (typeof d?.detail === "string" ? d.detail : null))
+      .catch(() => null);
+    throw new ApiError(res.status, detail ?? `Request failed (${res.status}).`);
+  }
+  return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
+}
+
+export function signup(email: string, password: string): Promise<AuthSession> {
+  return request("/auth/signup", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  });
+}
+
+export function signin(email: string, password: string): Promise<AuthSession> {
+  return request("/auth/signin", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  });
+}
+
+export function fetchMe(token: string): Promise<AuthUser> {
+  return request("/auth/me", { token });
+}
+
+export function signout(token: string): Promise<void> {
+  return request("/auth/signout", { method: "POST", token });
+}
+
+interface WireSummary {
+  id: number;
+  doc_id: string;
+  title: string;
+  created_at: string;
+}
+
+const fromWireSummary = (d: WireSummary): DocumentSummary => ({
+  id: d.id,
+  docId: isDocId(d.doc_id) ? d.doc_id : "mutual-nda",
+  title: d.title,
+  createdAt: d.created_at,
+});
+
+export async function saveDocument(
+  token: string,
+  doc: { docId: DocId; title: string; payload: DocumentPayload },
+): Promise<DocumentSummary> {
+  const wire = await request<WireSummary>("/documents", {
+    method: "POST",
+    token,
+    body: JSON.stringify({
+      doc_id: doc.docId,
+      title: doc.title,
+      payload: doc.payload,
+    }),
+  });
+  return fromWireSummary(wire);
+}
+
+export async function listDocuments(token: string): Promise<DocumentSummary[]> {
+  const wire = await request<WireSummary[]>("/documents", { token });
+  return wire.map(fromWireSummary);
+}
+
+export async function getDocument(
+  token: string,
+  id: number,
+): Promise<DocumentDetail> {
+  const wire = await request<WireSummary & { payload: DocumentPayload }>(
+    `/documents/${id}`,
+    { token },
+  );
+  return { ...fromWireSummary(wire), payload: wire.payload };
+}
+
+export function deleteDocument(token: string, id: number): Promise<void> {
+  return request(`/documents/${id}`, { method: "DELETE", token });
+}
+
 /** POST the transcript + current draft to the backend; get a reply + updated draft. */
 export async function postChat(
   messages: ChatMessage[],

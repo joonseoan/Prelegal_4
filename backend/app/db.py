@@ -1,7 +1,8 @@
 """SQLite access for the temporary V1 database.
 
 The database is disposable: `init_db()` deletes any existing file and recreates
-the schema, so every container start begins from a clean `users` table.
+the schema, so every container start begins from clean `users`, `sessions`, and
+`documents` tables.
 """
 
 import os
@@ -18,6 +19,21 @@ CREATE TABLE users (
     email         TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
     created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE sessions (
+    token      TEXT PRIMARY KEY,
+    user_id    INTEGER NOT NULL REFERENCES users(id),
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE documents (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL REFERENCES users(id),
+    doc_id     TEXT NOT NULL,
+    title      TEXT NOT NULL,
+    payload    TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 """
 

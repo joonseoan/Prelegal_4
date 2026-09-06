@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.ai import router as ai_router
 from app.auth import router as auth_router
 from app.db import init_db
+from app.library import router as library_router
 
 # The splash screen (http://localhost:3000) pings /health cross-origin.
 _ALLOWED_ORIGINS = os.environ.get(
@@ -32,6 +33,7 @@ def create_app() -> FastAPI:
     )
     app.include_router(auth_router)
     app.include_router(ai_router)
+    app.include_router(library_router)
 
     @app.get("/health", tags=["meta"])
     def health() -> dict[str, str]:

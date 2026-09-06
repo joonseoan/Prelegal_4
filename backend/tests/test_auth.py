@@ -7,6 +7,33 @@ def test_signup_creates_user(client):
     body = response.json()
     assert body["email"] == CREDS["email"]
     assert isinstance(body["id"], int)
+    assert body["token"]
+
+
+def test_signup_and_signin_issue_distinct_tokens(client):
+    first = client.post("/auth/signup", json=CREDS).json()["token"]
+    second = client.post("/auth/signin", json=CREDS).json()["token"]
+    assert first != second
+
+
+def test_me_returns_user_for_valid_token(client):
+    token = client.post("/auth/signup", json=CREDS).json()["token"]
+    response = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 200
+    assert response.json()["email"] == CREDS["email"]
+
+
+def test_me_rejects_missing_or_bad_token(client):
+    assert client.get("/auth/me").status_code == 401
+    bad = client.get("/auth/me", headers={"Authorization": "Bearer nope"})
+    assert bad.status_code == 401
+
+
+def test_signout_invalidates_the_token(client):
+    token = client.post("/auth/signup", json=CREDS).json()["token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    assert client.post("/auth/signout", headers=headers).status_code == 204
+    assert client.get("/auth/me", headers=headers).status_code == 401
 
 
 def test_signup_rejects_duplicate_email(client):

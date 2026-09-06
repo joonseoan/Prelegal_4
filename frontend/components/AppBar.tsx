@@ -3,6 +3,7 @@
 import { DOCUMENTS, DOCUMENT_LIST, type DocId } from "@/lib/documents";
 
 export type DraftMode = "ai" | "manual";
+export type SaveState = "idle" | "saving" | "saved" | "error";
 
 interface AppBarProps {
   mode: DraftMode;
@@ -10,6 +11,10 @@ interface AppBarProps {
   onDownload: () => void;
   docId?: DocId;
   onDocIdChange?: (next: DocId) => void;
+  onSave?: () => void;
+  saveState?: SaveState;
+  /** Short line shown next to Save (e.g. "Saved to your documents"). */
+  saveHint?: string;
 }
 
 /** Explicit theme override; viewer / OS preference wins until this is clicked. */
@@ -22,19 +27,28 @@ function toggleTheme() {
   root.dataset.theme = isDark ? "light" : "dark";
 }
 
+const SAVE_LABEL: Record<SaveState, string> = {
+  idle: "Save to documents",
+  saving: "Saving…",
+  saved: "Saved",
+  error: "Save failed",
+};
+
+/** The drafting toolbar: document identity on the left, controls on the right. */
 export function AppBar({
   mode,
   onModeChange,
   onDownload,
   docId = "mutual-nda",
   onDocIdChange,
+  onSave,
+  saveState = "idle",
+  saveHint,
 }: AppBarProps) {
   return (
-    <header className="bar">
-      <div className="brand">
-        <span className="wordmark">
-          Pre<b>legal</b>
-        </span>
+    <div className="bar">
+      <div className="bar-doc">
+        <span className="bar-doc-name">{DOCUMENTS[docId].name}</span>
         <span className="doc-chip">{DOCUMENTS[docId].chip}</span>
       </div>
 
@@ -55,6 +69,7 @@ export function AppBar({
             </select>
           </label>
         )}
+
         <div className="mode-toggle" role="group" aria-label="Drafting mode">
           <button
             type="button"
@@ -73,6 +88,7 @@ export function AppBar({
             Manual
           </button>
         </div>
+
         <button
           type="button"
           className="ghost-btn"
@@ -82,7 +98,26 @@ export function AppBar({
         >
           ◐
         </button>
-        <button type="button" className="print-btn" onClick={onDownload}>
+
+        {onSave && (
+          <>
+            {saveHint && (
+              <span className="save-note" data-state={saveState}>
+                {saveHint}
+              </span>
+            )}
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={onSave}
+              disabled={saveState === "saving"}
+            >
+              {SAVE_LABEL[saveState]}
+            </button>
+          </>
+        )}
+
+        <button type="button" className="btn btn-primary btn-sm" onClick={onDownload}>
           <svg
             viewBox="0 0 24 24"
             fill="none"
@@ -91,6 +126,8 @@ export function AppBar({
             strokeLinecap="round"
             strokeLinejoin="round"
             aria-hidden="true"
+            width="14"
+            height="14"
           >
             <path d="M6 9V2h12v7" />
             <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
@@ -99,6 +136,6 @@ export function AppBar({
           Download PDF
         </button>
       </div>
-    </header>
+    </div>
   );
 }

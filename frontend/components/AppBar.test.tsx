@@ -18,12 +18,43 @@ describe("AppBar", () => {
     delete document.documentElement.dataset.theme;
   });
 
-  it("renders the wordmark and the Download PDF action", () => {
-    render(<AppBar mode="ai" onModeChange={noop} onDownload={noop} />);
-    expect(screen.getByText("legal")).toBeInTheDocument(); // Pre<b>legal</b>
+  it("names the active document and offers the Download PDF action", () => {
+    render(
+      <AppBar mode="ai" onModeChange={noop} onDownload={noop} docId="mutual-nda" />,
+    );
+    expect(
+      screen.getByText("Mutual Non-Disclosure Agreement"),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /download pdf/i }),
     ).toBeInTheDocument();
+  });
+
+  it("shows the Save action only when onSave is given, and reflects its state", () => {
+    const onSave = vi.fn();
+    const { rerender } = render(
+      <AppBar mode="ai" onModeChange={noop} onDownload={noop} />,
+    );
+    expect(
+      screen.queryByRole("button", { name: /save to documents/i }),
+    ).not.toBeInTheDocument();
+
+    rerender(
+      <AppBar mode="ai" onModeChange={noop} onDownload={noop} onSave={onSave} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /save to documents/i }));
+    expect(onSave).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <AppBar
+        mode="ai"
+        onModeChange={noop}
+        onDownload={noop}
+        onSave={onSave}
+        saveState="saving"
+      />,
+    );
+    expect(screen.getByRole("button", { name: /saving/i })).toBeDisabled();
   });
 
   it("calls onDownload when Download PDF is clicked", () => {

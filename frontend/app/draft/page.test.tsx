@@ -3,13 +3,31 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { type DraftState, postChat } from "@/lib/api";
+import { AuthProvider } from "@/lib/auth";
 import { emptyGenericDoc } from "@/lib/documents";
 import { createEmptyNda } from "@/lib/nda";
 import DraftPage from "./page";
 
-vi.mock("@/lib/api", () => ({ postChat: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => "/draft",
+}));
+
+vi.mock("@/lib/api", () => ({
+  postChat: vi.fn(),
+  getDocument: vi.fn(),
+  saveDocument: vi.fn(),
+  fetchMe: vi.fn(),
+  signin: vi.fn(),
+  signup: vi.fn(),
+  signout: vi.fn(),
+  API_BASE: "http://test",
+}));
 
 const mockedPostChat = vi.mocked(postChat);
+
+const renderDraft = () => render(<DraftPage />, { wrapper: AuthProvider });
 
 const reply = (over: Partial<DraftState> = {}) => ({
   reply: "Noted.",
@@ -21,7 +39,7 @@ const reply = (over: Partial<DraftState> = {}) => ({
 
 describe("draft page", () => {
   it("shows the AI chat by default alongside the live document", () => {
-    const { container } = render(<DraftPage />);
+    const { container } = renderDraft();
 
     expect(
       screen.getByRole("button", { name: /download pdf/i }),
@@ -36,7 +54,7 @@ describe("draft page", () => {
 
   it("toggles between AI chat and the manual form", async () => {
     const user = userEvent.setup();
-    render(<DraftPage />);
+    renderDraft();
 
     await user.click(screen.getByRole("button", { name: "Manual" }));
     expect(screen.getByText("01")).toBeInTheDocument();
@@ -49,7 +67,7 @@ describe("draft page", () => {
   it("keeps the document and the transcript when switching modes", async () => {
     const user = userEvent.setup();
     mockedPostChat.mockResolvedValue(reply());
-    const { container } = render(<DraftPage />);
+    const { container } = renderDraft();
 
     await user.type(
       screen.getByRole("textbox", { name: /message the drafting assistant/i }),
@@ -79,7 +97,7 @@ describe("draft page", () => {
         resolvePending = r;
       }),
     );
-    const { container } = render(<DraftPage />);
+    const { container } = renderDraft();
 
     await user.type(
       screen.getByRole("textbox", { name: /message the drafting assistant/i }),
@@ -104,7 +122,7 @@ describe("draft page", () => {
 
   it("switches the whole document when a type is picked in Manual mode", async () => {
     const user = userEvent.setup();
-    const { container } = render(<DraftPage />);
+    const { container } = renderDraft();
 
     await user.click(screen.getByRole("button", { name: "Manual" }));
     await user.selectOptions(
