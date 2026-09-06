@@ -552,6 +552,17 @@ a {
   color: var(--purple);
 }
 
+/* Sits under the drafting toolbar when a ?doc= load fails. */
+.load-error {
+  flex: none;
+  margin: 0;
+  padding: 8px clamp(16px, 3vw, 32px);
+  background: color-mix(in srgb, var(--purple) 12%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--purple) 40%, transparent);
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
 /* ============ WORKSPACE GRID ============ */
 .workspace {
   flex: 1;

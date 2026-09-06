@@ -12,7 +12,12 @@ interface AppBarProps {
   docId?: DocId;
   onDocIdChange?: (next: DocId) => void;
   onSave?: () => void;
+  /** Result of the last save attempt — styles the hint line. */
   saveState?: SaveState;
+  /** Button text. Defaults to "Save to documents". */
+  saveLabel?: string;
+  /** Greys the button out (e.g. nothing has changed since the last save). */
+  saveDisabled?: boolean;
   /** Short line shown next to Save (e.g. "Saved to your documents"). */
   saveHint?: string;
 }
@@ -27,13 +32,6 @@ function toggleTheme() {
   root.dataset.theme = isDark ? "light" : "dark";
 }
 
-const SAVE_LABEL: Record<SaveState, string> = {
-  idle: "Save to documents",
-  saving: "Saving…",
-  saved: "Saved",
-  error: "Save failed",
-};
-
 /** The drafting toolbar: document identity on the left, controls on the right. */
 export function AppBar({
   mode,
@@ -43,8 +41,11 @@ export function AppBar({
   onDocIdChange,
   onSave,
   saveState = "idle",
+  saveLabel = "Save to documents",
+  saveDisabled = false,
   saveHint,
 }: AppBarProps) {
+  const savingNow = saveState === "saving";
   return (
     <div className="bar">
       <div className="bar-doc">
@@ -110,9 +111,9 @@ export function AppBar({
               type="button"
               className="btn btn-secondary btn-sm"
               onClick={onSave}
-              disabled={saveState === "saving"}
+              disabled={savingNow || saveDisabled}
             >
-              {SAVE_LABEL[saveState]}
+              {savingNow ? "Saving…" : saveLabel}
             </button>
           </>
         )}

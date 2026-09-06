@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import { useAuth } from "@/lib/auth";
 
@@ -12,6 +13,12 @@ interface SiteHeaderProps {
 /** The shared top bar: wordmark, primary nav, and the account cluster. */
 export function SiteHeader({ active }: SiteHeaderProps) {
   const { user, ready, signOut } = useAuth();
+  const router = useRouter();
+
+  const onSignOut = () => {
+    signOut();
+    router.replace("/signin");
+  };
 
   return (
     <header className="site-header">
@@ -38,7 +45,7 @@ export function SiteHeader({ active }: SiteHeaderProps) {
             <button
               type="button"
               className="btn btn-quiet btn-sm"
-              onClick={signOut}
+              onClick={onSignOut}
             >
               Sign out
             </button>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { SiteHeader } from "@/components/SiteHeader";
 import {
@@ -54,8 +54,16 @@ export default function DocumentsPage() {
   const [load, setLoad] = useState<Load>("loading");
   const [actionError, setActionError] = useState<string | null>(null);
 
+  // Only auto-bounce visitors who arrive without a session. Signing out *here*
+  // is handled by SiteHeader's own redirect, so this must not also fire then.
+  const wasAuthed = useRef(false);
   useEffect(() => {
-    if (ready && !user) router.replace("/signin?next=/documents");
+    if (user) wasAuthed.current = true;
+  }, [user]);
+  useEffect(() => {
+    if (ready && !user && !wasAuthed.current) {
+      router.replace("/signin?next=/documents");
+    }
   }, [ready, user, router]);
 
   const refresh = useCallback(() => {
@@ -137,7 +145,7 @@ export default function DocumentsPage() {
                       <span className="docket-tag">
                         {DOCUMENTS[doc.docId]?.name ?? doc.docId}
                       </span>
-                      <span>{formatDate(doc.createdAt)}</span>
+                      <span>{formatDate(doc.updatedAt)}</span>
                     </div>
                   </div>
                   <div className="docket-actions">

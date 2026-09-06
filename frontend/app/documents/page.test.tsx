@@ -55,7 +55,8 @@ describe("documents page", () => {
         id: 7,
         docId: "sla",
         title: "Acme / Globex SLA",
-        createdAt: "2026-09-01 12:00:00",
+        createdAt: "2020-06-15 12:00:00",
+        updatedAt: "2026-06-15 12:00:00",
       },
     ]);
     renderPage();
@@ -64,6 +65,9 @@ describe("documents page", () => {
       await screen.findByRole("button", { name: "Acme / Globex SLA" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Service Level Agreement")).toBeInTheDocument();
+    // The row shows the last-updated date, not the creation date.
+    expect(screen.getByText(/2026/)).toBeInTheDocument();
+    expect(screen.queryByText(/2020/)).not.toBeInTheDocument();
   });
 
   it("shows an empty state with a path into the drafter", async () => {
@@ -86,6 +90,7 @@ describe("documents page", () => {
           docId: "mutual-nda",
           title: "Acme NDA",
           createdAt: "2026-09-01 12:00:00",
+          updatedAt: "2026-09-01 12:00:00",
         },
       ])
       .mockResolvedValueOnce([]);

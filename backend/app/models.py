@@ -54,6 +54,7 @@ class DocumentSummary(BaseModel):
     doc_id: str
     title: str
     created_at: str
+    updated_at: str
 
 
 class DocumentDetail(DocumentSummary):

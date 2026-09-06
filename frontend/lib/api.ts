@@ -69,6 +69,7 @@ export interface DocumentSummary {
   docId: DocId;
   title: string;
   createdAt: string;
+  updatedAt: string;
 }
 
 export interface DocumentDetail extends DocumentSummary {
@@ -148,6 +149,7 @@ interface WireSummary {
   doc_id: string;
   title: string;
   created_at: string;
+  updated_at: string;
 }
 
 const fromWireSummary = (d: WireSummary): DocumentSummary => ({
@@ -155,20 +157,44 @@ const fromWireSummary = (d: WireSummary): DocumentSummary => ({
   docId: isDocId(d.doc_id) ? d.doc_id : "mutual-nda",
   title: d.title,
   createdAt: d.created_at,
+  updatedAt: d.updated_at,
 });
 
+interface DocumentInput {
+  docId: DocId;
+  title: string;
+  payload: DocumentPayload;
+}
+
+const toWireDocument = (doc: DocumentInput) => ({
+  doc_id: doc.docId,
+  title: doc.title,
+  payload: doc.payload,
+});
+
+/** Create a new saved document (first save of a draft). */
 export async function saveDocument(
   token: string,
-  doc: { docId: DocId; title: string; payload: DocumentPayload },
+  doc: DocumentInput,
 ): Promise<DocumentSummary> {
   const wire = await request<WireSummary>("/documents", {
     method: "POST",
     token,
-    body: JSON.stringify({
-      doc_id: doc.docId,
-      title: doc.title,
-      payload: doc.payload,
-    }),
+    body: JSON.stringify(toWireDocument(doc)),
+  });
+  return fromWireSummary(wire);
+}
+
+/** Replace an existing saved document in place (a re-save of the same draft). */
+export async function updateDocument(
+  token: string,
+  id: number,
+  doc: DocumentInput,
+): Promise<DocumentSummary> {
+  const wire = await request<WireSummary>(`/documents/${id}`, {
+    method: "PUT",
+    token,
+    body: JSON.stringify(toWireDocument(doc)),
   });
   return fromWireSummary(wire);
 }

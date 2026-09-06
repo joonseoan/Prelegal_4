@@ -33,7 +33,8 @@ CREATE TABLE documents (
     doc_id     TEXT NOT NULL,
     title      TEXT NOT NULL,
     payload    TEXT NOT NULL,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 """
 

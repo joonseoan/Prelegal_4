@@ -9,7 +9,14 @@ import { DocumentSheet } from "@/components/DocumentSheet";
 import { DraftingForm } from "@/components/DraftingForm";
 import { GenericForm } from "@/components/GenericForm";
 import { SiteHeader } from "@/components/SiteHeader";
-import { type ChatMessage, type DraftState, getDocument, saveDocument } from "@/lib/api";
+import {
+  ApiError,
+  type ChatMessage,
+  type DraftState,
+  getDocument,
+  saveDocument,
+  updateDocument,
+} from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { DOCUMENTS, type DocId, emptyGenericDoc } from "@/lib/documents";
 import { createEmptyNda } from "@/lib/nda";
@@ -28,6 +35,15 @@ function draftTitle(state: DraftState): string {
   return parties.length ? `${parties.join(" & ")} — ${name}` : `${name} draft`;
 }
 
+/** A stable signature of the draft, used to tell "changed since last save". */
+function snapshotOf(state: DraftState): string {
+  return JSON.stringify({
+    docId: state.docId,
+    nda: state.nda,
+    generic: state.generic,
+  });
+}
+
 function DraftWorkspace() {
   const { token } = useAuth();
   const router = useRouter();
@@ -39,22 +55,36 @@ function DraftWorkspace() {
   const [generic, setGeneric] = useState(emptyGenericDoc);
   const [mode, setMode] = useState<DraftMode>("ai");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+
+  // Saved-document tracking: `savedId` is the row this draft maps to (null until
+  // the first save); `savedSnapshot` is what the draft looked like at that save.
+  const [savedId, setSavedId] = useState<number | null>(null);
+  const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("idle");
-  const [saveHint, setSaveHint] = useState<string | undefined>();
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const draft: DraftState = { docId, nda, generic };
+  const currentSnapshot = snapshotOf(draft);
+  const isDirty = savedSnapshot === null || savedSnapshot !== currentSnapshot;
+
   const applyDraft = (next: DraftState) => {
     setDocId(next.docId);
     setNda(next.nda);
     setGeneric(next.generic);
   };
 
-  /** Switching type by hand starts that document from scratch. */
+  /** Switching type by hand starts that document from scratch — a new save. */
   const pickDocId = (next: DocId) => {
     setDocId(next);
     setGeneric(emptyGenericDoc());
     if (next === "mutual-nda") setNda(createEmptyNda());
+    setSavedId(null);
+    setSavedSnapshot(null);
+    setSaveState("idle");
   };
+
+  // Guards against a second Save firing before the first has re-rendered.
+  const savingRef = useRef(false);
 
   // Load a saved document when arriving from the history view (?doc=<id>).
   const loadedRef = useRef<string | null>(null);
@@ -65,37 +95,72 @@ function DraftWorkspace() {
     getDocument(token, Number(loadId))
       .then((doc) => {
         if (cancelled) return;
-        setDocId(doc.docId);
-        setNda(doc.payload.nda ?? createEmptyNda());
-        setGeneric(doc.payload.generic ?? emptyGenericDoc());
+        const loaded: DraftState = {
+          docId: doc.docId,
+          nda: doc.payload.nda ?? createEmptyNda(),
+          generic: doc.payload.generic ?? emptyGenericDoc(),
+        };
+        applyDraft(loaded);
         setMode("manual");
+        setSavedId(doc.id);
+        setSavedSnapshot(snapshotOf(loaded));
+        setSaveState("idle");
+        setLoadError(null);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) {
+          setLoadError("Couldn't open that document — it may have been deleted.");
+        }
+      });
     return () => {
       cancelled = true;
     };
   }, [loadId, token]);
 
   async function onSave() {
+    if (savingRef.current || !isDirty) return;
     if (!token) {
       router.push("/signin?next=/draft");
       return;
     }
+    const input = { docId, title: draftTitle(draft), payload: { nda, generic } };
+    const snap = currentSnapshot;
+    savingRef.current = true;
     setSaveState("saving");
-    setSaveHint(undefined);
     try {
-      await saveDocument(token, {
-        docId,
-        title: draftTitle(draft),
-        payload: { nda, generic },
-      });
+      let saved;
+      if (savedId === null) {
+        saved = await saveDocument(token, input);
+      } else {
+        try {
+          saved = await updateDocument(token, savedId, input);
+        } catch (err) {
+          if (err instanceof ApiError && err.status === 404) {
+            // The row was deleted elsewhere — recreate it rather than dead-end.
+            saved = await saveDocument(token, input);
+          } else {
+            throw err;
+          }
+        }
+      }
+      setSavedId(saved.id);
+      setSavedSnapshot(snap);
       setSaveState("saved");
-      setSaveHint("Saved to your documents");
     } catch {
       setSaveState("error");
-      setSaveHint("Couldn't save — try again");
+    } finally {
+      savingRef.current = false;
     }
   }
+
+  const saveLabel =
+    savedId === null ? "Save to documents" : isDirty ? "Save changes" : "Saved";
+  const saveHint =
+    saveState === "error"
+      ? "Couldn't save — try again"
+      : saveState === "saved" && !isDirty
+        ? "Saved to your documents"
+        : undefined;
 
   return (
     <div className="drafting-shell">
@@ -108,8 +173,15 @@ function DraftWorkspace() {
         onDocIdChange={pickDocId}
         onSave={onSave}
         saveState={saveState}
+        saveLabel={saveLabel}
+        saveDisabled={savedId !== null && !isDirty}
         saveHint={saveHint}
       />
+      {loadError && (
+        <p className="load-error" role="alert">
+          {loadError}
+        </p>
+      )}
       <main className="workspace">
         {mode === "ai" ? (
           <ChatConsole

@@ -55,6 +55,33 @@ describe("AppBar", () => {
       />,
     );
     expect(screen.getByRole("button", { name: /saving/i })).toBeDisabled();
+
+    // A clean, already-saved draft: the button reads "Saved" and is disabled.
+    rerender(
+      <AppBar
+        mode="ai"
+        onModeChange={noop}
+        onDownload={noop}
+        onSave={onSave}
+        saveState="saved"
+        saveLabel="Saved"
+        saveDisabled
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Saved" })).toBeDisabled();
+
+    // After an edit: enabled again, relabelled.
+    rerender(
+      <AppBar
+        mode="ai"
+        onModeChange={noop}
+        onDownload={noop}
+        onSave={onSave}
+        saveState="saved"
+        saveLabel="Save changes"
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
   });
 
   it("calls onDownload when Download PDF is clicked", () => {

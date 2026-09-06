@@ -1,31 +1,49 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type DraftState, postChat } from "@/lib/api";
+import { type DraftState, postChat, saveDocument, updateDocument } from "@/lib/api";
 import { AuthProvider } from "@/lib/auth";
 import { emptyGenericDoc } from "@/lib/documents";
 import { createEmptyNda } from "@/lib/nda";
 import DraftPage from "./page";
 
+const { search } = vi.hoisted(() => ({ search: { value: "" } }));
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(search.value),
   usePathname: () => "/draft",
 }));
 
-vi.mock("@/lib/api", () => ({
-  postChat: vi.fn(),
-  getDocument: vi.fn(),
-  saveDocument: vi.fn(),
-  fetchMe: vi.fn(),
-  signin: vi.fn(),
-  signup: vi.fn(),
-  signout: vi.fn(),
-  API_BASE: "http://test",
-}));
+vi.mock("@/lib/api", () => {
+  class ApiError extends Error {
+    status: number;
+    constructor(status: number, message: string) {
+      super(message);
+      this.status = status;
+    }
+  }
+  return {
+    ApiError,
+    postChat: vi.fn(),
+    getDocument: vi.fn(),
+    saveDocument: vi.fn(),
+    updateDocument: vi.fn(),
+    fetchMe: vi.fn(),
+    signin: vi.fn(),
+    signup: vi.fn(),
+    signout: vi.fn(),
+    API_BASE: "http://test",
+  };
+});
 
 const mockedPostChat = vi.mocked(postChat);
+
+beforeEach(() => {
+  search.value = "";
+  window.localStorage.clear();
+});
 
 const renderDraft = () => render(<DraftPage />, { wrapper: AuthProvider });
 
@@ -141,5 +159,69 @@ describe("draft page", () => {
     expect(container.querySelector(".doc-chip")).toHaveTextContent(
       "Design Partner",
     );
+  });
+
+  describe("saving", () => {
+    it("creates once, then updates the same document on later saves", async () => {
+      window.localStorage.setItem("prelegal.token", "tok");
+      const api = await import("@/lib/api");
+      vi.mocked(api.fetchMe).mockResolvedValue({ id: 1, email: "casey@example.com" });
+      vi.mocked(api.saveDocument).mockResolvedValue({
+        id: 5,
+        docId: "mutual-nda",
+        title: "Mutual Non-Disclosure Agreement draft",
+        createdAt: "2026-09-06 10:00:00",
+        updatedAt: "2026-09-06 10:00:00",
+      });
+      vi.mocked(api.updateDocument).mockResolvedValue({
+        id: 5,
+        docId: "mutual-nda",
+        title: "Acme — Mutual Non-Disclosure Agreement",
+        createdAt: "2026-09-06 10:00:00",
+        updatedAt: "2026-09-06 10:05:00",
+      });
+      const user = userEvent.setup();
+      renderDraft();
+
+      await user.click(
+        await screen.findByRole("button", { name: /save to documents/i }),
+      );
+      const savedBtn = await screen.findByRole("button", { name: "Saved" });
+      expect(savedBtn).toBeDisabled();
+      expect(vi.mocked(saveDocument)).toHaveBeenCalledTimes(1);
+
+      await user.click(screen.getByRole("button", { name: "Manual" }));
+      await user.type(
+        screen.getByRole("textbox", { name: "Purpose" }),
+        "a deal",
+      );
+
+      const changesBtn = await screen.findByRole("button", {
+        name: "Save changes",
+      });
+      await user.click(changesBtn);
+
+      await waitFor(() =>
+        expect(vi.mocked(updateDocument)).toHaveBeenCalledWith(
+          "tok",
+          5,
+          expect.objectContaining({ docId: "mutual-nda" }),
+        ),
+      );
+      expect(vi.mocked(saveDocument)).toHaveBeenCalledTimes(1);
+    });
+
+    it("shows an error when ?doc= can't be opened", async () => {
+      search.value = "doc=999";
+      window.localStorage.setItem("prelegal.token", "tok");
+      const api = await import("@/lib/api");
+      vi.mocked(api.fetchMe).mockResolvedValue({ id: 1, email: "casey@example.com" });
+      vi.mocked(api.getDocument).mockRejectedValue(new api.ApiError(404, "gone"));
+      renderDraft();
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        /couldn.t open that document/i,
+      );
+    });
   });
 });
