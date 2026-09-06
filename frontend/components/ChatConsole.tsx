@@ -8,35 +8,49 @@ import type { NdaData } from "@/lib/nda";
 interface ChatConsoleProps {
   nda: NdaData;
   onNdaChange: (next: NdaData) => void;
+  /** Transcript is owned by the page so it survives a mode switch. */
+  messages: ChatMessage[];
+  onMessagesChange: (next: ChatMessage[]) => void;
 }
 
-const OPENING: ChatMessage = {
-  role: "assistant",
-  content:
-    "Let's put together your Mutual NDA. Who are the two parties — their full legal names?",
-};
+const OPENING =
+  "Let's put together your Mutual NDA. Who are the two parties — their full legal names?";
 
 type Status = "idle" | "sending" | "error";
 
-export function ChatConsole({ nda, onNdaChange }: ChatConsoleProps) {
-  const [messages, setMessages] = useState<ChatMessage[]>([OPENING]);
+export function ChatConsole({
+  nda,
+  onNdaChange,
+  messages,
+  onMessagesChange,
+}: ChatConsoleProps) {
   const [input, setInput] = useState("");
   const [status, setStatus] = useState<Status>("idle");
   const logRef = useRef<HTMLDivElement>(null);
+  const acRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     const el = logRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages, status]);
 
+  // Drop any in-flight request when the console unmounts (e.g. mode switch),
+  // so its response can't land on top of the user's later edits.
+  useEffect(() => () => acRef.current?.abort(), []);
+
   async function exchange(history: ChatMessage[]) {
+    acRef.current?.abort();
+    const ac = new AbortController();
+    acRef.current = ac;
     setStatus("sending");
     try {
-      const { reply, nda: nextNda } = await postChat(history, nda);
-      setMessages([...history, { role: "assistant", content: reply }]);
+      const { reply, nda: nextNda } = await postChat(history, nda, ac.signal);
+      if (ac.signal.aborted) return;
+      onMessagesChange([...history, { role: "assistant", content: reply }]);
       onNdaChange(nextNda);
       setStatus("idle");
     } catch {
+      if (ac.signal.aborted) return;
       setStatus("error");
     }
   }
@@ -45,7 +59,7 @@ export function ChatConsole({ nda, onNdaChange }: ChatConsoleProps) {
     const text = input.trim();
     if (!text || status === "sending") return;
     const next: ChatMessage[] = [...messages, { role: "user", content: text }];
-    setMessages(next);
+    onMessagesChange(next);
     setInput("");
     void exchange(next);
   }
@@ -61,6 +75,7 @@ export function ChatConsole({ nda, onNdaChange }: ChatConsoleProps) {
       </div>
 
       <div className="chat-log" ref={logRef}>
+        <p className="chat-msg is-assistant">{OPENING}</p>
         {messages.map((m, i) => (
           <p key={i} className={`chat-msg is-${m.role}`}>
             {m.content}
