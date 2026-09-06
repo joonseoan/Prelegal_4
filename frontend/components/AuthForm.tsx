@@ -2,10 +2,16 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+
+/** A safe local redirect target: "/foo" but never "//host", "/\\host", or a URL. */
+function safeNext(raw: string | null): string {
+  const value = raw ?? "";
+  return /^\/(?![/\\])/.test(value) ? value : "/draft";
+}
 
 type Mode = "signin" | "signup";
 
@@ -25,16 +31,10 @@ const COPY: Record<Mode, { head: string; sub: string; cta: string; busy: string 
 };
 
 export function AuthForm({ mode }: { mode: Mode }) {
-  const { signIn, signUp } = useAuth();
+  const { user, ready, signIn, signUp } = useAuth();
   const router = useRouter();
   const params = useSearchParams();
-  // Only follow `next` when it is a local path ("/foo") — never "//host" or an
-  // absolute URL, which router.push would treat as an external redirect.
-  const requested = params.get("next") || "";
-  const next =
-    requested.startsWith("/") && !requested.startsWith("//")
-      ? requested
-      : "/draft";
+  const next = safeNext(params.get("next"));
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -43,6 +43,12 @@ export function AuthForm({ mode }: { mode: Mode }) {
 
   const copy = COPY[mode];
 
+  // One redirect path for both cases: a fresh sign-in/up and landing here while
+  // already signed in. Runs once `user` is set.
+  useEffect(() => {
+    if (ready && user) router.replace(next);
+  }, [ready, user, next, router]);
+
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (busy) return;
@@ -50,7 +56,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
     setBusy(true);
     try {
       await (mode === "signin" ? signIn : signUp)(email.trim(), password);
-      router.push(next);
+      // The effect above navigates once `user` lands in context.
     } catch (err) {
       const message =
         err instanceof ApiError

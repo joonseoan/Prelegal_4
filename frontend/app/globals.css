@@ -563,6 +563,55 @@ a {
   color: var(--ink);
 }
 
+/* ============ MODAL (name-this-document) ============ */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: color-mix(in srgb, var(--navy) 45%, transparent);
+}
+
+.modal {
+  width: 100%;
+  max-width: 420px;
+  background: var(--wash);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.modal-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: 19px;
+  color: var(--ink);
+}
+
+.modal-note {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--iron);
+}
+
+.modal input {
+  height: 38px;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
 /* ============ WORKSPACE GRID ============ */
 .workspace {
   flex: 1;

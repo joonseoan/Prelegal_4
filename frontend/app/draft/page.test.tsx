@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -166,29 +166,40 @@ describe("draft page", () => {
       window.localStorage.setItem("prelegal.token", "tok");
       const api = await import("@/lib/api");
       vi.mocked(api.fetchMe).mockResolvedValue({ id: 1, email: "casey@example.com" });
-      vi.mocked(api.saveDocument).mockResolvedValue({
+      vi.mocked(api.saveDocument).mockImplementation(async (_t, doc) => ({
         id: 5,
-        docId: "mutual-nda",
-        title: "Mutual Non-Disclosure Agreement draft",
+        docId: doc.docId,
+        title: doc.title,
         createdAt: "2026-09-06 10:00:00",
         updatedAt: "2026-09-06 10:00:00",
-      });
-      vi.mocked(api.updateDocument).mockResolvedValue({
-        id: 5,
-        docId: "mutual-nda",
-        title: "Acme — Mutual Non-Disclosure Agreement",
+      }));
+      vi.mocked(api.updateDocument).mockImplementation(async (_t, id, doc) => ({
+        id,
+        docId: doc.docId,
+        title: doc.title,
         createdAt: "2026-09-06 10:00:00",
         updatedAt: "2026-09-06 10:05:00",
-      });
+      }));
       const user = userEvent.setup();
       renderDraft();
 
+      // First save asks for a name.
       await user.click(
         await screen.findByRole("button", { name: /save to documents/i }),
       );
+      const dialog = await screen.findByRole("dialog");
+      const nameInput = screen.getByLabelText("Document name");
+      await user.clear(nameInput);
+      await user.type(nameInput, "Acme NDA");
+      await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
       const savedBtn = await screen.findByRole("button", { name: "Saved" });
       expect(savedBtn).toBeDisabled();
       expect(vi.mocked(saveDocument)).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(saveDocument)).toHaveBeenCalledWith(
+        "tok",
+        expect.objectContaining({ title: "Acme NDA" }),
+      );
 
       await user.click(screen.getByRole("button", { name: "Manual" }));
       await user.type(
@@ -205,7 +216,7 @@ describe("draft page", () => {
         expect(vi.mocked(updateDocument)).toHaveBeenCalledWith(
           "tok",
           5,
-          expect.objectContaining({ docId: "mutual-nda" }),
+          expect.objectContaining({ docId: "mutual-nda", title: "Acme NDA" }),
         ),
       );
       expect(vi.mocked(saveDocument)).toHaveBeenCalledTimes(1);

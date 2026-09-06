@@ -6,12 +6,14 @@ import { signin } from "@/lib/api";
 import { AuthProvider } from "@/lib/auth";
 import { AuthForm } from "./AuthForm";
 
-const { push } = vi.hoisted(() => ({ push: vi.fn() }));
-
-const { nextParam } = vi.hoisted(() => ({ nextParam: { value: "next=/documents" } }));
+const { push, replace, nextParam } = vi.hoisted(() => ({
+  push: vi.fn(),
+  replace: vi.fn(),
+  nextParam: { value: "next=/documents" },
+}));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push }),
+  useRouter: () => ({ push, replace, prefetch: vi.fn() }),
   useSearchParams: () => new URLSearchParams(nextParam.value),
 }));
 
@@ -62,7 +64,7 @@ describe("AuthForm", () => {
       "casey@example.com",
       "correct horse",
     );
-    expect(push).toHaveBeenCalledWith("/documents");
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/documents"));
   });
 
   it("ignores an external `next` and falls back to /draft", async () => {
@@ -79,7 +81,18 @@ describe("AuthForm", () => {
     await user.type(screen.getByLabelText("Password"), "correct horse");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
 
-    expect(push).toHaveBeenCalledWith("/draft");
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/draft"));
+    expect(replace).not.toHaveBeenCalledWith("https://evil.example/phish");
+  });
+
+  it("redirects away when the visitor is already signed in", async () => {
+    window.localStorage.setItem("prelegal.token", "tok");
+    const api = await import("@/lib/api");
+    vi.mocked(api.fetchMe).mockResolvedValue({ id: 1, email: "casey@example.com" });
+    renderForm();
+
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/documents"));
+    expect(vi.mocked(api.signin)).not.toHaveBeenCalled();
   });
 
   it("surfaces the server's error and stays on the form", async () => {
@@ -97,6 +110,6 @@ describe("AuthForm", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       /invalid email or password/i,
     );
-    expect(push).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
   });
 });

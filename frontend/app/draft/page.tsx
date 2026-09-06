@@ -8,6 +8,7 @@ import { ChatConsole } from "@/components/ChatConsole";
 import { DocumentSheet } from "@/components/DocumentSheet";
 import { DraftingForm } from "@/components/DraftingForm";
 import { GenericForm } from "@/components/GenericForm";
+import { SaveNameDialog } from "@/components/SaveNameDialog";
 import { SiteHeader } from "@/components/SiteHeader";
 import {
   ApiError,
@@ -21,7 +22,8 @@ import { useAuth } from "@/lib/auth";
 import { DOCUMENTS, type DocId, emptyGenericDoc } from "@/lib/documents";
 import { createEmptyNda } from "@/lib/nda";
 
-function draftTitle(state: DraftState): string {
+/** The name suggested in the "Name this document" dialog. */
+function suggestedTitle(state: DraftState): string {
   const name = DOCUMENTS[state.docId].name;
   const a =
     state.docId === "mutual-nda"
@@ -56,11 +58,14 @@ function DraftWorkspace() {
   const [mode, setMode] = useState<DraftMode>("ai");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
 
-  // Saved-document tracking: `savedId` is the row this draft maps to (null until
-  // the first save); `savedSnapshot` is what the draft looked like at that save.
+  // Saved-document tracking. `savedId` is the row this draft maps to (null until
+  // the first save); `savedTitle` is the name the user gave it; `savedSnapshot`
+  // is what the draft looked like at that save.
   const [savedId, setSavedId] = useState<number | null>(null);
+  const [savedTitle, setSavedTitle] = useState<string | null>(null);
   const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("idle");
+  const [naming, setNaming] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const draft: DraftState = { docId, nda, generic };
@@ -79,8 +84,10 @@ function DraftWorkspace() {
     setGeneric(emptyGenericDoc());
     if (next === "mutual-nda") setNda(createEmptyNda());
     setSavedId(null);
+    setSavedTitle(null);
     setSavedSnapshot(null);
     setSaveState("idle");
+    if (loadId) router.replace("/draft");
   };
 
   // Guards against a second Save firing before the first has re-rendered.
@@ -103,6 +110,7 @@ function DraftWorkspace() {
         applyDraft(loaded);
         setMode("manual");
         setSavedId(doc.id);
+        setSavedTitle(doc.title);
         setSavedSnapshot(snapshotOf(loaded));
         setSaveState("idle");
         setLoadError(null);
@@ -117,14 +125,12 @@ function DraftWorkspace() {
     };
   }, [loadId, token]);
 
-  async function onSave() {
-    if (savingRef.current || !isDirty) return;
-    if (!token) {
-      router.push("/signin?next=/draft");
-      return;
-    }
-    const input = { docId, title: draftTitle(draft), payload: { nda, generic } };
+  /** POST (first save) or PUT (re-save) with the given title. */
+  async function persist(title: string) {
+    if (savingRef.current || !token) return;
+    const input = { docId, title, payload: { nda, generic } };
     const snap = currentSnapshot;
+    const firstSave = savedId === null;
     savingRef.current = true;
     setSaveState("saving");
     try {
@@ -144,12 +150,32 @@ function DraftWorkspace() {
         }
       }
       setSavedId(saved.id);
+      setSavedTitle(saved.title);
       setSavedSnapshot(snap);
       setSaveState("saved");
+      if (firstSave) {
+        // Pin the URL to the new row so a reload re-loads it instead of
+        // creating a duplicate.
+        loadedRef.current = String(saved.id);
+        router.replace(`/draft?doc=${saved.id}`);
+      }
     } catch {
       setSaveState("error");
     } finally {
       savingRef.current = false;
+    }
+  }
+
+  function onSave() {
+    if (savingRef.current || !isDirty) return;
+    if (!token) {
+      router.push("/signin?next=/draft");
+      return;
+    }
+    if (savedId === null) {
+      setNaming(true); // ask for a name on the first save
+    } else {
+      void persist(savedTitle ?? suggestedTitle(draft));
     }
   }
 
@@ -205,6 +231,17 @@ function DraftWorkspace() {
           <DocumentSheet docId={docId} nda={nda} generic={generic} />
         </div>
       </main>
+
+      {naming && (
+        <SaveNameDialog
+          defaultName={suggestedTitle(draft)}
+          onCancel={() => setNaming(false)}
+          onConfirm={(name) => {
+            setNaming(false);
+            void persist(name);
+          }}
+        />
+      )}
     </div>
   );
 }
