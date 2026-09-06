@@ -1,44 +1,41 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Mono, IBM_Plex_Sans, Newsreader } from "next/font/google";
+import { Libre_Franklin, Spectral } from "next/font/google";
 
+import { AuthProvider } from "@/lib/auth";
 import "./globals.css";
 
-const newsreader = Newsreader({
+// Libre Franklin (a civic gothic) runs the application UI; Spectral (a book
+// serif) is used only for the rendered agreement and the marketing statement,
+// so the change of voice signals "you are now looking at the legal text".
+const franklin = Libre_Franklin({
   subsets: ["latin"],
-  style: ["normal", "italic"],
+  weight: ["400", "500", "600", "700"],
   display: "swap",
-  variable: "--font-newsreader",
+  variable: "--font-franklin",
 });
 
-const plexSans = IBM_Plex_Sans({
+const spectral = Spectral({
   subsets: ["latin"],
   weight: ["400", "500", "600"],
+  style: ["normal", "italic"],
   display: "swap",
-  variable: "--font-plex-sans",
-});
-
-const plexMono = IBM_Plex_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500"],
-  display: "swap",
-  variable: "--font-plex-mono",
+  variable: "--font-spectral",
 });
 
 export const metadata: Metadata = {
-  title: "Mutual NDA Drafter",
+  title: "Prelegal",
   description:
-    "Fill six Cover Page terms and get a complete Common Paper Mutual NDA, ready to print to PDF.",
+    "Draft common business agreements from vetted Common Paper templates, then hand a clean first draft to your lawyer.",
 };
 
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html
-      lang="en"
-      className={`${newsreader.variable} ${plexSans.variable} ${plexMono.variable}`}
-    >
-      <body>{children}</body>
+    <html lang="en" className={`${franklin.variable} ${spectral.variable}`}>
+      <body>
+        <AuthProvider>{children}</AuthProvider>
+      </body>
     </html>
   );
 }

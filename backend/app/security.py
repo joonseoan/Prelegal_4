@@ -3,8 +3,14 @@
 import hashlib
 import hmac
 import os
+import secrets
 
 _ITERATIONS = 200_000
+
+
+def new_token() -> str:
+    """A random opaque session token."""
+    return secrets.token_urlsafe(32)
 
 
 def hash_password(password: str) -> str:

@@ -10,10 +10,15 @@ const SEGMENT = /(\{\{[a-zA-Z]+\}\}|\*\*[^*]+\*\*)/g;
 /**
  * Render clause text that carries `{{token}}` variables and `**bold**` defined
  * terms into React nodes. Tokens become <Blank>; bold runs become <strong>.
+ *
+ * `values` supplies the resolved text per token; `prompts` supplies the text
+ * shown while a value is empty (defaults to the MNDA `TOKEN_PROMPT` map, so the
+ * NDA renderer can keep calling this with two arguments).
  */
 export function renderRichText(
   text: string,
-  values: Record<StandardTermsToken, string>,
+  values: Record<string, string>,
+  prompts: Record<string, string> = TOKEN_PROMPT,
 ): ReactNode[] {
   return text.split(SEGMENT).map((segment, index) => {
     if (!segment) return null;
@@ -22,7 +27,11 @@ export function renderRichText(
     if (token) {
       const key = token[1] as StandardTermsToken;
       return (
-        <Blank key={index} value={values[key] ?? ""} prompt={TOKEN_PROMPT[key]} />
+        <Blank
+          key={index}
+          value={values[key] ?? ""}
+          prompt={prompts[key] ?? key}
+        />
       );
     }
 

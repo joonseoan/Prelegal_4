@@ -28,6 +28,39 @@ class UserResponse(BaseModel):
     email: str
 
 
+class AuthResponse(BaseModel):
+    """Returned by signup and signin: the user plus a fresh session token."""
+
+    id: int
+    email: str
+    token: str
+
+
+class SaveDocumentRequest(BaseModel):
+    doc_id: str
+    title: str
+    payload: dict
+
+    @field_validator("doc_id", "title")
+    @classmethod
+    def _not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("must not be empty")
+        return value.strip()
+
+
+class DocumentSummary(BaseModel):
+    id: int
+    doc_id: str
+    title: str
+    created_at: str
+    updated_at: str
+
+
+class DocumentDetail(DocumentSummary):
+    payload: dict
+
+
 class ExtractRequest(BaseModel):
     text: str
 

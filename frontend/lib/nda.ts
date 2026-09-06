@@ -30,7 +30,7 @@ export interface NdaData {
   party2: PartyData;
 }
 
-const emptyParty = (): PartyData => ({
+export const emptyParty = (): PartyData => ({
   company: "",
   signatory: "",
   title: "",
