@@ -107,9 +107,9 @@ Backend available at http://localhost:8000
 
 ## Frontend architecture
 
-The drafter is one client route (`app/draft/page.tsx`); `app/page.tsx` is a small icon splash that links to it and pings `/health`. Understanding the drafter means reading `app/draft/page.tsx`, `components/ChatConsole.tsx`, `lib/api.ts`, `lib/nda.ts`, `lib/standardTerms.ts`, `components/RichText.tsx`, and `app/globals.css` together.
+The drafter is one client route (`app/draft/page.tsx`); `app/page.tsx` is a small icon splash that links to it and pings `/health`. Understanding the drafter means reading `app/draft/page.tsx`, `components/ChatConsole.tsx`, `components/DraftingForm.tsx`, `components/AppBar.tsx`, `lib/api.ts`, `lib/nda.ts`, `lib/standardTerms.ts`, `components/RichText.tsx`, and `app/globals.css` together.
 
-**State & data flow.** `app/draft/page.tsx` (`"use client"`) holds the whole document in one `NdaData` object via `useState`. `ChatConsole` runs the conversation: each user message is POSTed with the running transcript + current `NdaData` to `POST /ai/chat` (`lib/api.ts` `postChat`), and the reply `{reply, nda}` is applied via `onNdaChange(next)`; the page passes that to `Instrument`, which re-renders the live document. Routes are `/` (splash) and `/draft`; nothing is persisted.
+**State & data flow.** `app/draft/page.tsx` (`"use client"`) holds the whole document in one `NdaData` object via `useState`, plus a `mode` of `"ai" | "manual"` (default `"ai"`). The `AppBar` pill toggle flips `mode`; the left column renders `ChatConsole` or `DraftingForm` accordingly — both edit the same `NdaData` through `setData`, so the document survives a switch. `ChatConsole` runs the conversation: each user message is POSTed with the running transcript + current `NdaData` to `POST /ai/chat` (`lib/api.ts` `postChat`), and the reply `{reply, nda}` is applied via `onNdaChange(next)`. `DraftingForm` is fully controlled inputs reporting `onChange(next)`. Either way the page passes `NdaData` to `Instrument`, which re-renders the live document. Routes are `/` (splash) and `/draft`; nothing is persisted (mode included).
 
 **The document = Cover Page + Standard Terms.**
 - The **Cover Page** is the fill-in-the-blank part, modeled by `NdaData` in `lib/nda.ts` (`createEmptyNda()` for defaults; helpers `formatEffectiveDate`, `formatYears`, `coverPageMndaTerm`, `coverPageConfTerm`, `standardTermsValues`).
@@ -154,12 +154,12 @@ Jira project **PL**. Each ticket is one increment; the PR that delivered it is n
 ### Done
 
 - **PL-2 — Template dataset.** `templates/` (Common Paper Markdown, verbatim) + `catalog.json` + CC BY 4.0 notice.
-- **PL-3 — Mutual NDA prototype.** Client-only form → live preview → print-to-PDF. (Its form is what PL-5 replaced.)
-- **PL-4 — V1 foundation.** PR #7, merged to `main`. Backend (`backend/`, FastAPI + `uv`), disposable SQLite, `/auth/signup` + `/auth/signin`, `/ai/extract`, icon splash at `/`, drafter at `/draft`, one multi-stage Docker image, `scripts/{start,stop}-{linux,mac,windows}`. **Jira still shows this In Progress — move it to Done.**
+- **PL-3 — Mutual NDA prototype.** Client-only form → live preview → print-to-PDF.
+- **PL-4 — V1 foundation.** PR #7, merged. Backend (`backend/`, FastAPI + `uv`), disposable SQLite, `/auth/signup` + `/auth/signin`, `/ai/extract`, icon splash at `/`, drafter at `/draft`, one multi-stage Docker image, `scripts/{start,stop}-{linux,mac,windows}`.
+- **PL-5 — AI chat drafting.** PR #8, merged. `components/ChatConsole.tsx` + `POST /ai/chat` (`{messages[], nda}` → `{reply, nda}`, Structured Outputs). `_complete()` in `backend/app/ai.py` tries Cerebras (`provider.only`) and retries once without the pin on failure. Non-streaming.
+- **PL-8 — AI + manual modes.** PR #9. `components/DraftingForm.tsx` restored; the `AppBar` pill toggle flips `app/draft/page.tsx` between `ChatConsole` and `DraftingForm`, both editing the same `NdaData` (default `"ai"`, not persisted).
 
-### In review
-
-- **PL-5 — AI chat drafting.** PR #8, branch `feature/PL-5-ai-chat` (open, not merged). The question form is gone: `components/ChatConsole.tsx` runs a freeform chat, each turn POSTs the transcript + current `NdaData` to `POST /ai/chat`, the model returns `{reply, nda}`, and `Instrument` renders the new `nda` live. Non-streaming, nothing persisted. `_complete()` in `backend/app/ai.py` tries Cerebras (`provider.only`) and retries once without the pin on failure. **Next session: merge PR #8, then `git checkout main && git pull`.**
+*PL-4 / PL-5 Jira tickets may still read "In Progress" though their PRs merged.*
 
 ### To do
 
