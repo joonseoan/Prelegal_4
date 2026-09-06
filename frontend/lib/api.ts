@@ -20,11 +20,13 @@ export interface ChatReply {
 export async function postChat(
   messages: ChatMessage[],
   nda: NdaData,
+  signal?: AbortSignal,
 ): Promise<ChatReply> {
   const res = await fetch(`${API_BASE}/ai/chat`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ messages, nda }),
+    signal,
   });
   if (!res.ok) {
     throw new Error(`chat request failed (${res.status})`);

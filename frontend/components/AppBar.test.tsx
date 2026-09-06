@@ -44,23 +44,16 @@ describe("AppBar", () => {
     expect(document.documentElement.dataset.theme).toBe("light");
   });
 
-  it("flips the draft mode when the mode toggle is clicked", () => {
+  it("reports the chosen draft mode from the segmented control", () => {
     const onModeChange = vi.fn();
-    const { rerender } = render(
-      <AppBar mode="ai" onModeChange={onModeChange} onDownload={noop} />,
-    );
+    render(<AppBar mode="ai" onModeChange={onModeChange} onDownload={noop} />);
 
-    fireEvent.click(
-      screen.getByRole("button", { name: /switch to manual entry/i }),
-    );
+    const ai = screen.getByRole("button", { name: "AI" });
+    const manual = screen.getByRole("button", { name: "Manual" });
+    expect(ai).toHaveAttribute("aria-pressed", "true");
+    expect(manual).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(manual);
     expect(onModeChange).toHaveBeenCalledWith("manual");
-
-    rerender(
-      <AppBar mode="manual" onModeChange={onModeChange} onDownload={noop} />,
-    );
-    fireEvent.click(
-      screen.getByRole("button", { name: /switch to ai chat/i }),
-    );
-    expect(onModeChange).toHaveBeenLastCalledWith("ai");
   });
 });

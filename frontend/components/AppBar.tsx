@@ -31,20 +31,24 @@ export function AppBar({ mode, onModeChange, onDownload }: AppBarProps) {
       </div>
 
       <div className="bar-actions">
-        <button
-          type="button"
-          className="mode-toggle"
-          onClick={() => onModeChange(mode === "ai" ? "manual" : "ai")}
-          aria-label={
-            mode === "ai" ? "Switch to manual entry" : "Switch to AI chat"
-          }
-          title="AI chat or manual entry"
-        >
-          <span className={`mode-opt${mode === "ai" ? " is-on" : ""}`}>AI</span>
-          <span className={`mode-opt${mode === "manual" ? " is-on" : ""}`}>
+        <div className="mode-toggle" role="group" aria-label="Drafting mode">
+          <button
+            type="button"
+            className={`mode-opt${mode === "ai" ? " is-on" : ""}`}
+            aria-pressed={mode === "ai"}
+            onClick={() => onModeChange("ai")}
+          >
+            AI
+          </button>
+          <button
+            type="button"
+            className={`mode-opt${mode === "manual" ? " is-on" : ""}`}
+            aria-pressed={mode === "manual"}
+            onClick={() => onModeChange("manual")}
+          >
             Manual
-          </span>
-        </button>
+          </button>
+        </div>
         <button
           type="button"
           className="ghost-btn"
