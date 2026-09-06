@@ -77,10 +77,20 @@ class ChatMessage(BaseModel):
     content: str
 
 
-class GenericDocModel(BaseModel):
-    """Deal-specific state for every document type except the Mutual NDA."""
+class KeyTermValue(BaseModel):
+    token: str
+    value: str
 
-    values: dict[str, str] = Field(default_factory=dict)
+
+class GenericDocModel(BaseModel):
+    """Deal-specific state for every document type except the Mutual NDA.
+
+    `values` is a list of `{token, value}` pairs rather than an open map:
+    strict Structured Outputs (Cerebras) rejects an object with no declared
+    properties. `frontend/lib/api.ts` converts to/from a plain record.
+    """
+
+    values: list[KeyTermValue] = Field(default_factory=list)
     party1: PartyModel = Field(default_factory=PartyModel)
     party2: PartyModel = Field(default_factory=PartyModel)
 
@@ -115,8 +125,8 @@ _CHAT_SYSTEM = (
     "3. When the user gives information, fill it in. For docId 'mutual-nda' use "
     "the `nda` object (yyyy-mm-dd for effectiveDate; mndaTermMode 'open' / "
     "confTermMode 'perpetuity' when there is no fixed end date). For every other "
-    "docId put each Key Term into `generic.values` under its token, and the two "
-    "parties into `generic.party1` / `generic.party2`.\n"
+    "docId add each Key Term to `generic.values` as a {token, value} entry, and "
+    "put the two parties into `generic.party1` / `generic.party2`.\n"
     "4. Always return the COMPLETE object, carrying over everything already set. "
     "Keep replies to one or two sentences.\n"
     "5. Only when every field is filled: say the draft is complete and invite the "
@@ -128,6 +138,8 @@ _CHAT_SYSTEM = (
 def run_chat(
     messages: list[ChatMessage], doc_id: str, nda: NdaModel, generic: GenericDocModel
 ) -> ChatResponse:
+    if doc_id not in SUPPORTED:
+        doc_id = "mutual-nda"
     state = {"docId": doc_id, "nda": nda.model_dump(), "generic": generic.model_dump()}
     llm_messages = [
         {"role": "system", "content": _CHAT_SYSTEM + json.dumps(state)}

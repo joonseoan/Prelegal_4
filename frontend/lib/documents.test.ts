@@ -51,6 +51,12 @@ describe("document registry", () => {
     },
   );
 
+  it.each(MODELLED)("$name: clause numbers are unique", (doc) => {
+    // ClauseList keys on `number`; a duplicate would silently drop a clause.
+    const numbers = doc.clauses.map((c) => c.number).filter(Boolean);
+    expect(new Set(numbers).size).toBe(numbers.length);
+  });
+
   it.each(MODELLED)("$name: keyTerm tokens are unique camelCase", (doc) => {
     const seen = new Set<string>();
     for (const f of doc.keyTerms) {

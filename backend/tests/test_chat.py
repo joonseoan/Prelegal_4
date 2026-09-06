@@ -22,7 +22,7 @@ EMPTY_NDA = {
     "party2": dict(EMPTY_PARTY),
 }
 
-EMPTY_GENERIC = {"values": {}, "party1": dict(EMPTY_PARTY), "party2": dict(EMPTY_PARTY)}
+EMPTY_GENERIC = {"values": [], "party1": dict(EMPTY_PARTY), "party2": dict(EMPTY_PARTY)}
 
 
 def _reply(**over):
@@ -81,7 +81,10 @@ def test_chat_returns_reply_and_updated_nda(client, monkeypatch, _api_key):
 def test_chat_fills_generic_document(client, monkeypatch, _api_key):
     generic = {
         **EMPTY_GENERIC,
-        "values": {"provider": "Acme Inc.", "targetUptime": "99.9%"},
+        "values": [
+            {"token": "provider", "value": "Acme Inc."},
+            {"token": "targetUptime", "value": "99.9%"},
+        ],
     }
     monkeypatch.setattr(
         ai, "completion", lambda **_: _fake_response(_reply(docId="sla", generic=generic))
@@ -99,7 +102,25 @@ def test_chat_fills_generic_document(client, monkeypatch, _api_key):
     assert response.status_code == 200
     body = response.json()
     assert body["docId"] == "sla"
-    assert body["generic"]["values"]["targetUptime"] == "99.9%"
+    values = {v["token"]: v["value"] for v in body["generic"]["values"]}
+    assert values["targetUptime"] == "99.9%"
+
+
+def test_chat_response_schema_is_strict_output_safe(client, monkeypatch, _api_key):
+    """Every object in the response schema must declare its properties -
+    strict Structured Outputs (Cerebras) rejects an open {type: object} map."""
+
+    def walk(node):
+        if isinstance(node, dict):
+            if node.get("type") == "object":
+                assert "properties" in node or "anyOf" in node or "$ref" in node, node
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+
+    walk(ai.ChatResponse.model_json_schema())
 
 
 def test_chat_coerces_an_unknown_doc_id_back_to_the_request(
