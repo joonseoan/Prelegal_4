@@ -1,6 +1,10 @@
 "use client";
 
+export type DraftMode = "ai" | "manual";
+
 interface AppBarProps {
+  mode: DraftMode;
+  onModeChange: (next: DraftMode) => void;
   onDownload: () => void;
 }
 
@@ -14,7 +18,7 @@ function toggleTheme() {
   root.dataset.theme = isDark ? "light" : "dark";
 }
 
-export function AppBar({ onDownload }: AppBarProps) {
+export function AppBar({ mode, onModeChange, onDownload }: AppBarProps) {
   return (
     <header className="bar">
       <div className="brand">
@@ -27,6 +31,24 @@ export function AppBar({ onDownload }: AppBarProps) {
       </div>
 
       <div className="bar-actions">
+        <div className="mode-toggle" role="group" aria-label="Drafting mode">
+          <button
+            type="button"
+            className={`mode-opt${mode === "ai" ? " is-on" : ""}`}
+            aria-pressed={mode === "ai"}
+            onClick={() => onModeChange("ai")}
+          >
+            AI
+          </button>
+          <button
+            type="button"
+            className={`mode-opt${mode === "manual" ? " is-on" : ""}`}
+            aria-pressed={mode === "manual"}
+            onClick={() => onModeChange("manual")}
+          >
+            Manual
+          </button>
+        </div>
         <button
           type="button"
           className="ghost-btn"
